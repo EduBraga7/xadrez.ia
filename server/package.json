@@ -1,0 +1,17 @@
+{
+  "name": "xadrez-coach-server",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Função serverless (Vercel) que explica lances de xadrez com a API do Claude. A chave da API fica só aqui.",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "latest",
+    "chess.js": "^1.4.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "~5.9.0"
+  }
+}

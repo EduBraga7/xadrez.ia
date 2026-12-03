@@ -13,7 +13,7 @@ export type GameConfig =
   | { mode: 'local' }
   | { mode: 'computer'; levelId: number; playerColor: Color };
 
-export type Route = 'lessons' | 'analysis' | { puzzles: string };
+export type Route = 'lessons' | 'analysis' | 'settings' | { puzzles: string };
 
 export function MenuScreen({ onStart, onOpen }: { onStart: (c: GameConfig) => void; onOpen: (r: Route) => void }) {
   const { progress } = useProgress();
@@ -68,6 +68,9 @@ export function MenuScreen({ onStart, onOpen }: { onStart: (c: GameConfig) => vo
         onPress={() => onStart({ mode: 'computer', levelId, playerColor: color })}
       />
       {engine.status === 'error' && <Text style={styles.error}>{engine.message}</Text>}
+
+      <Text style={styles.section}>Coach de IA</Text>
+      <Btn label="⚙️ Configurar coach" tone="gray" onPress={() => onOpen('settings')} />
 
       <Text style={styles.section}>Dois jogadores</Text>
       <Btn label="Jogar no mesmo aparelho" tone="gray" onPress={() => onStart({ mode: 'local' })} />

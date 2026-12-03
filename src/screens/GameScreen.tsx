@@ -6,6 +6,9 @@ import { Game, PromotionPiece, Square } from '../chess/game';
 import { useEngine } from '../engine/EngineProvider';
 import { LEVELS, levelSearch } from '../engine/levels';
 import { Score, parseUciMove } from '../engine/uci';
+import { CoachCard } from '../components/CoachCard';
+import { nullMoveFen, positionFacts } from '../coach/facts';
+import { useCoach } from '../coach/useCoach';
 import { Btn } from '../ui';
 import type { GameConfig } from './MenuScreen';
 
@@ -42,6 +45,8 @@ export function GameScreen({ config, onExit }: { config: GameConfig; onExit: () 
   const [score, setScore] = useState<Score | null>(null);
   // Muda a cada lance/desfazer; respostas do motor de uma versão antiga são descartadas.
   const version = useRef(0);
+  const coach = useCoach();
+  const [coachBusy, setCoachBusy] = useState(false);
   const { width } = useWindowDimensions();
   const boardSize = Math.min(width, 520);
 
@@ -86,6 +91,7 @@ export function GameScreen({ config, onExit }: { config: GameConfig; onExit: () 
 
   function afterHumanMove() {
     version.current++;
+    coach.clear();
     engine?.stop(); // interrompe avaliação/dica em andamento da posição anterior
     setHint(null);
     setSelected(null);
@@ -137,6 +143,22 @@ export function GameScreen({ config, onExit }: { config: GameConfig; onExit: () 
     if (r.score) setScore(r.score);
   }
 
+  async function askCoachAbout(question: 'best' | 'threat') {
+    if (!engine || !humanTurn || over) return;
+    const ver = version.current;
+    setCoachBusy(true);
+    coach.clear();
+    try {
+      // "Ameaças": analisa como se o jogador passasse a vez; o melhor lance do adversário é a ameaça.
+      const lineFen = question === 'threat' ? nullMoveFen(fen) ?? fen : fen;
+      const r = await engine.search(lineFen, 'depth 14 movetime 800', { 'Skill Level': 20 });
+      if (ver !== version.current) return;
+      await coach.ask(`${fen}:${question}`, positionFacts(fen, game.turn, question, r.pv, r.score, lineFen));
+    } finally {
+      setCoachBusy(false);
+    }
+  }
+
   const sans = game.history.map((m) => m.san);
   const pairs: string[] = [];
   for (let i = 0; i < sans.length; i += 2) pairs.push(`${i / 2 + 1}. ${sans[i]} ${sans[i + 1] ?? ''}`);
@@ -167,10 +189,13 @@ export function GameScreen({ config, onExit }: { config: GameConfig; onExit: () 
       />
       <View style={styles.buttons}>
         {vsComputer && <Btn label={hintBusy ? 'Pensando…' : '💡 Dica'} tone="blue" disabled={!humanTurn || over || hintBusy} onPress={askHint} />}
+        {vsComputer && <Btn label={coachBusy ? 'Coach…' : '🎓 Por quê?'} tone="green" disabled={!humanTurn || over || coachBusy} onPress={() => askCoachAbout('best')} />}
+        {vsComputer && <Btn label="⚠️ Ameaças?" tone="gray" disabled={!humanTurn || over || coachBusy} onPress={() => askCoachAbout('threat')} />}
         <Btn label="Desfazer" tone="gray" onPress={undo} />
         <Btn label="Girar" tone="gray" onPress={() => setFlipped((f) => !f)} />
         <Btn label="Novo" onPress={newGame} />
       </View>
+      <CoachCard loading={coach.loading} text={coach.text} error={coach.error} />
       {vsComputer && (
         <View style={styles.switches}>
           <View style={styles.switchRow}><Switch value={showThreats} onValueChange={setShowThreats} /><Text style={styles.switchText}>Avisar peças ameaçadas</Text></View>

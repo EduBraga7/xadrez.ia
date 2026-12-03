@@ -8,6 +8,9 @@ import { Board } from '../components/Board';
 import { EvalBar } from '../components/EvalBar';
 import { Game, Square } from '../chess/game';
 import { useEngine } from '../engine/EngineProvider';
+import { CoachCard } from '../components/CoachCard';
+import { moveFacts } from '../coach/facts';
+import { useCoach } from '../coach/useCoach';
 import { Btn } from '../ui';
 
 const COLOR: Record<MoveClass, string> = { best: '#8fd36b', good: '#b5d99c', inaccuracy: '#f0c050', mistake: '#f09040', blunder: '#ee5a4f' };
@@ -23,6 +26,7 @@ export function ReviewScreen({ gameId, onBack }: { gameId: string; onBack: () =>
   const [showBefore, setShowBefore] = useState(false);
   const [flipped, setFlipped] = useState(false);
   const cancelled = useRef(false);
+  const coach = useCoach();
 
   useEffect(() => { loadGames().then((l) => setInfo(l.find((g) => g.id === gameId) ?? null)); }, [gameId]);
 
@@ -110,11 +114,11 @@ export function ReviewScreen({ gameId, onBack }: { gameId: string; onBack: () =>
       )}
 
       <View style={styles.nav}>
-        <Btn label="⏮" tone="gray" disabled={cur === 0} onPress={() => { setCur(0); setShowBefore(false); }} />
-        <Btn label="‹" tone="gray" disabled={cur === 0} onPress={() => { setCur(cur - 1); setShowBefore(false); }} />
+        <Btn label="⏮" tone="gray" disabled={cur === 0} onPress={() => { setCur(0); setShowBefore(false); coach.clear(); }} />
+        <Btn label="‹" tone="gray" disabled={cur === 0} onPress={() => { setCur(cur - 1); setShowBefore(false); coach.clear(); }} />
         <Text style={styles.ply}>{cur} / {review.moves.length}</Text>
-        <Btn label="›" tone="gray" disabled={cur >= review.moves.length} onPress={() => { setCur(cur + 1); setShowBefore(false); }} />
-        <Btn label="⏭" tone="gray" disabled={cur >= review.moves.length} onPress={() => { setCur(review.moves.length); setShowBefore(false); }} />
+        <Btn label="›" tone="gray" disabled={cur >= review.moves.length} onPress={() => { setCur(cur + 1); setShowBefore(false); coach.clear(); }} />
+        <Btn label="⏭" tone="gray" disabled={cur >= review.moves.length} onPress={() => { setCur(review.moves.length); setShowBefore(false); coach.clear(); }} />
         <Btn label="Girar" tone="gray" onPress={() => setFlipped((f) => !f)} />
       </View>
 
@@ -122,6 +126,17 @@ export function ReviewScreen({ gameId, onBack }: { gameId: string; onBack: () =>
         <View style={styles.card}>
           <Text style={[styles.cardTitle, { color: COLOR[move.cls] }]}>{label(move)} — {CLASS_LABEL[move.cls]}{move.loss >= 5 ? ` (−${Math.round(move.loss)}% de chance)` : ''}</Text>
           {move.tag && <Text style={styles.text}>Padrão: {move.tag}</Text>}
+          <Btn
+            label={coach.loading ? 'Coach pensando…' : coach.answers[`${gameId}:${move.ply}`] ? '🎓 Ver explicação de novo' : '🎓 Pedir explicação ao coach'}
+            tone="green"
+            disabled={coach.loading}
+            onPress={() => {
+              const key = `${gameId}:${move.ply}`;
+              const saved = coach.answers[key];
+              if (saved) coach.show(saved); else coach.ask(key, moveFacts(move));
+            }}
+          />
+          <CoachCard loading={coach.loading} text={coach.text} error={coach.error} />
           {move.cls !== 'best' && move.cls !== 'good' && bestSan(move) && (
             <>
               <Text style={styles.text}>O motor preferia {bestSan(move)}.</Text>
@@ -134,7 +149,7 @@ export function ReviewScreen({ gameId, onBack }: { gameId: string; onBack: () =>
       <Text style={styles.section}>Momentos críticos</Text>
       {key.length === 0 && <Text style={styles.small}>Nenhum erro grave. Boa partida!</Text>}
       {key.map((m) => (
-        <Btn key={m.ply} tone="gray" label={`${label(m)}  ·  ${CLASS_LABEL[m.cls]}${m.tag ? ` · ${m.tag}` : ''}`} onPress={() => { setCur(m.ply); setShowBefore(false); }} />
+        <Btn key={m.ply} tone="gray" label={`${label(m)}  ·  ${CLASS_LABEL[m.cls]}${m.tag ? ` · ${m.tag}` : ''}`} onPress={() => { setCur(m.ply); setShowBefore(false); coach.clear(); }} />
       ))}
     </ScrollView>
   );

@@ -19,6 +19,8 @@ export type MoveReview = {
   fenAfter: string;
   /** Melhor lance do motor na posição antes do lance (UCI). */
   bestUci: string | null;
+  /** Melhor resposta do adversário depois do lance jogado (UCI). */
+  replyUci?: string | null;
   /** Pontuação (perspectiva das brancas) antes e depois, em centipeões (mate = ±2000). */
   cpBefore: number;
   cpAfter: number;
@@ -128,10 +130,11 @@ export async function analyzeGame(
     const loss = Math.max(0, forSide(cpBefore, color) - forSide(cpAfter, color));
     const bestUci = evals[i].bestMove;
     const cls = classify(loss, bestUci === ucis[i]);
-    const base = { ply: i + 1, color, san: sans[i], uci: ucis[i], fenBefore: fens[i], fenAfter: fens[i + 1], bestUci, cpBefore, cpAfter, loss, cls };
+    const replyUci = evals[i + 1]?.bestMove ?? null;
+    const base = { ply: i + 1, color, san: sans[i], uci: ucis[i], fenBefore: fens[i], fenAfter: fens[i + 1], bestUci, replyUci, cpBefore, cpAfter, loss, cls };
     let tag: Tag | undefined;
     if (cls === 'mistake' || cls === 'blunder') {
-      tag = tagMistake(base, evals[i + 1]?.bestMove ?? null, cpAfter);
+      tag = tagMistake(base, replyUci, cpAfter);
       if (tag) tags[color][tag] = (tags[color][tag] ?? 0) + 1;
     }
     moves.push({ ...base, tag });

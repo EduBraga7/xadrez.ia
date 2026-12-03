@@ -16,6 +16,7 @@ export default function Index() {
       onOpen={(r) => {
         if (r === 'lessons') router.push('/lessons');
         else if (r === 'analysis') router.push('/analysis');
+        else if (r === 'settings') router.push('/settings');
         else router.push({ pathname: '/puzzles/[group]', params: { group: r.puzzles } });
       }}
     />
