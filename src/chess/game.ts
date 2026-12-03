@@ -1,0 +1,88 @@
+import { Chess, Move, PieceSymbol, Color, Square } from 'chess.js';
+
+export type { Square, PieceSymbol, Color };
+
+export type GameStatus =
+  | { kind: 'playing'; check: boolean }
+  | { kind: 'checkmate'; winner: Color }
+  | { kind: 'draw'; reason: 'stalemate' | 'insufficient' | 'repetition' | 'fifty-moves' };
+
+export type PromotionPiece = 'q' | 'r' | 'b' | 'n';
+
+/** Wrapper em volta do chess.js com a API que a UI precisa. */
+export class Game {
+  private chess: Chess;
+
+  constructor(fen?: string) {
+    this.chess = fen ? new Chess(fen) : new Chess();
+  }
+
+  get turn(): Color {
+    return this.chess.turn();
+  }
+
+  get fen(): string {
+    return this.chess.fen();
+  }
+
+  /** Matriz 8x8, linha 0 = fileira 8. */
+  get board() {
+    return this.chess.board();
+  }
+
+  get history(): Move[] {
+    return this.chess.history({ verbose: true });
+  }
+
+  get lastMove(): Move | undefined {
+    const h = this.history;
+    return h[h.length - 1];
+  }
+
+  /** Casas de destino legais para a peça em `from`. */
+  legalTargets(from: Square): Square[] {
+    return this.chess.moves({ square: from, verbose: true }).map((m) => m.to);
+  }
+
+  /** Verdadeiro se mover from->to é uma promoção de peão. */
+  isPromotion(from: Square, to: Square): boolean {
+    return this.chess
+      .moves({ square: from, verbose: true })
+      .some((m) => m.to === to && m.promotion !== undefined);
+  }
+
+  /** Executa o lance; retorna o Move ou null se ilegal. */
+  move(from: Square, to: Square, promotion: PromotionPiece = 'q'): Move | null {
+    try {
+      return this.chess.move({ from, to, promotion });
+    } catch {
+      return null;
+    }
+  }
+
+  undo(): Move | null {
+    return this.chess.undo();
+  }
+
+  /** Casa do rei em xeque, se houver. */
+  checkedKingSquare(): Square | null {
+    if (!this.chess.inCheck()) return null;
+    const color = this.chess.turn();
+    for (const row of this.chess.board()) {
+      for (const p of row) {
+        if (p && p.type === 'k' && p.color === color) return p.square;
+      }
+    }
+    return null;
+  }
+
+  get status(): GameStatus {
+    const c = this.chess;
+    if (c.isCheckmate()) return { kind: 'checkmate', winner: c.turn() === 'w' ? 'b' : 'w' };
+    if (c.isStalemate()) return { kind: 'draw', reason: 'stalemate' };
+    if (c.isInsufficientMaterial()) return { kind: 'draw', reason: 'insufficient' };
+    if (c.isThreefoldRepetition()) return { kind: 'draw', reason: 'repetition' };
+    if (c.isDrawByFiftyMoves()) return { kind: 'draw', reason: 'fifty-moves' };
+    return { kind: 'playing', check: c.inCheck() };
+  }
+}

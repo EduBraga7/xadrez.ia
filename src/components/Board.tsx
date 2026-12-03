@@ -1,0 +1,86 @@
+import React from 'react';
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import type { Color, PieceSymbol, Square } from '../chess/game';
+
+type Cell = { square: Square; type: PieceSymbol; color: Color } | null;
+
+const GLYPH: Record<PieceSymbol, string> = {
+  k: '♚︎', q: '♛︎', r: '♜︎',
+  b: '♝︎', n: '♞︎', p: '♟︎',
+};
+
+const LIGHT = '#EBECD0';
+const DARK = '#739552';
+
+type Props = {
+  board: Cell[][];
+  selected: Square | null;
+  targets: Square[];
+  lastMove?: { from: Square; to: Square };
+  checkSquare: Square | null;
+  flipped?: boolean;
+  onPressSquare: (sq: Square) => void;
+};
+
+export function Board({ board, selected, targets, lastMove, checkSquare, flipped, onPressSquare }: Props) {
+  const { width } = useWindowDimensions();
+  const size = Math.min(width, 520);
+  const cell = size / 8;
+  const rows = flipped ? [...board].reverse().map((r) => [...r].reverse()) : board;
+
+  return (
+    <View style={{ width: size, height: size }}>
+      {rows.map((row, r) => (
+        <View key={r} style={styles.row}>
+          {row.map((piece, c) => {
+            const file = flipped ? 7 - c : c;
+            const rank = flipped ? r : 7 - r; // 0 = fileira 1
+            const sq = ('abcdefgh'[file] + (rank + 1)) as Square;
+            const dark = (file + rank) % 2 === 0;
+            const isTarget = targets.includes(sq);
+            let bg = dark ? DARK : LIGHT;
+            if (lastMove && (sq === lastMove.from || sq === lastMove.to)) bg = dark ? '#B9CA43' : '#F5F682';
+            if (sq === selected) bg = '#F6F669';
+            if (sq === checkSquare) bg = '#E8574F';
+            return (
+              <Pressable
+                key={sq}
+                onPress={() => onPressSquare(sq)}
+                accessibilityLabel={`${sq}${piece ? ' ' + piece.color + piece.type : ''}`}
+                style={{ width: cell, height: cell, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}
+              >
+                {piece && (
+                  <Text
+                    style={[
+                      { fontSize: cell * 0.8, lineHeight: cell },
+                      piece.color === 'w' ? styles.white : styles.black,
+                    ]}
+                  >
+                    {GLYPH[piece.type]}
+                  </Text>
+                )}
+                {isTarget && (
+                  <View
+                    pointerEvents="none"
+                    style={piece ? [styles.ring, { width: cell * 0.92, height: cell * 0.92, borderRadius: cell }] : [styles.dot, { width: cell * 0.3, height: cell * 0.3, borderRadius: cell }]}
+                  />
+                )}
+                {c === 0 && <Text style={[styles.coord, { top: 1, left: 2, color: dark ? LIGHT : DARK }]}>{rank + 1}</Text>}
+                {r === 7 && <Text style={[styles.coord, { bottom: 1, right: 2, color: dark ? LIGHT : DARK }]}>{'abcdefgh'[file]}</Text>}
+              </Pressable>
+            );
+          })}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: { flexDirection: 'row' },
+  white: { color: '#fff', textShadowColor: '#000', textShadowRadius: 2, textShadowOffset: { width: 0, height: 0 } },
+  black: { color: '#1b1b1b' },
+  dot: { position: 'absolute', backgroundColor: 'rgba(0,0,0,0.22)' },
+  ring: { position: 'absolute', borderWidth: 4, borderColor: 'rgba(0,0,0,0.22)' },
+  coord: { position: 'absolute', fontSize: 10, fontWeight: '700' },
+});
