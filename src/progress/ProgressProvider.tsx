@@ -1,0 +1,49 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { Progress, completeLesson, dayKey, emptyProgress, recordPuzzle, touchStreak } from './progress';
+
+const KEY = 'xadrez.progress.v1';
+
+type Ctx = {
+  progress: Progress;
+  loaded: boolean;
+  finishLesson: (id: string) => void;
+  savePuzzle: (id: string, success: boolean) => void;
+};
+
+const ProgressContext = createContext<Ctx>({
+  progress: emptyProgress(), loaded: false, finishLesson: () => {}, savePuzzle: () => {},
+});
+
+export const useProgress = () => useContext(ProgressContext);
+
+export function ProgressProvider({ children }: { children: React.ReactNode }) {
+  const [progress, setProgress] = useState<Progress>(emptyProgress());
+  const [loaded, setLoaded] = useState(false);
+  const ref = useRef(progress);
+
+  useEffect(() => {
+    AsyncStorage.getItem(KEY)
+      .then((raw) => {
+        if (raw) {
+          const p = { ...emptyProgress(), ...JSON.parse(raw) } as Progress;
+          ref.current = p;
+          setProgress(p);
+        }
+      })
+      .catch(() => {}) // dados corrompidos: começa do zero
+      .finally(() => setLoaded(true));
+  }, []);
+
+  const update = useCallback((fn: (p: Progress) => Progress) => {
+    const next = fn(ref.current);
+    ref.current = next;
+    setProgress(next);
+    AsyncStorage.setItem(KEY, JSON.stringify(next)).catch(() => {});
+  }, []);
+
+  const finishLesson = useCallback((id: string) => update((p) => touchStreak(completeLesson(p, id), dayKey())), [update]);
+  const savePuzzle = useCallback((id: string, success: boolean) => update((p) => recordPuzzle(p, id, success, dayKey())), [update]);
+
+  return <ProgressContext.Provider value={{ progress, loaded, finishLesson, savePuzzle }}>{children}</ProgressContext.Provider>;
+}
