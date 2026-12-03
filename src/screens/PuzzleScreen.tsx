@@ -1,96 +1,29 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { SafeAreaView, StyleSheet, Text, View } from 'react-native';
 import { Board } from '../components/Board';
 import { PromotionModal } from '../components/PromotionModal';
 import { Game, Square } from '../chess/game';
+import { parseUciMove } from '../engine/uci';
 import { PUZZLES, PUZZLE_GROUPS } from '../puzzles';
-import { nextPuzzle, dayKey, currentStreak, dueCount } from '../progress/progress';
+import type { Puzzle } from '../puzzles/types';
+import { currentStreak, dayKey, dueCount, nextPuzzle } from '../progress/progress';
 import { useProgress } from '../progress/ProgressProvider';
 import { useBoardInput } from '../useBoardInput';
-import { parseUciMove } from '../engine/uci';
 import { Btn } from '../ui';
 
 type Status = 'playing' | 'solved' | 'failed';
 
+/** Espera o progresso carregar e escolhe o puzzle inicial. */
 export function PuzzleScreen({ groupId, onExit }: { groupId: string; onExit: () => void }) {
-  const { progress, savePuzzle } = useProgress();
+  const { loaded } = useProgress();
+  if (!loaded) return <SafeAreaView style={styles.root} />;
+  return <PuzzleSession groupId={groupId} onExit={onExit} />;
+}
+
+function PuzzleSession({ groupId, onExit }: { groupId: string; onExit: () => void }) {
+  const { progress } = useProgress();
   const group = PUZZLE_GROUPS.find((g) => g.id === groupId) ?? PUZZLE_GROUPS[0];
-  const [puzzleId, setPuzzleId] = useState<string | null>(null);
-  const puzzle = useMemo(
-    () => PUZZLES.find((p) => p.id === puzzleId) ?? nextPuzzle(progress, PUZZLES, dayKey(), group.filter),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [puzzleId],
-  );
-
-  const game = useMemo(() => new Game(puzzle?.fen), [puzzle?.id]);
-  const idx = useRef(0); // posição na linha de solução
-  const mistake = useRef(false);
-  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
-  const [status, setStatus] = useState<Status>('playing');
-  const [msg, setMsg] = useState<string>('');
-  const [hintLevel, setHintLevel] = useState(0);
-  const [, force] = useState(0);
-
-  useEffect(() => () => timers.current.forEach(clearTimeout), []);
-
-  // Reinicia o estado ao trocar de puzzle.
-  useEffect(() => {
-    idx.current = 0; mistake.current = false;
-    setStatus('playing'); setMsg(''); setHintLevel(0);
-    timers.current.forEach(clearTimeout); timers.current = [];
-  }, [puzzle?.id]);
-
-  const input = useBoardInput(game, status === 'playing' && !!puzzle && game.turn === puzzle.turn, (uci) => {
-    const p = puzzle!;
-    const expected = p.solution[idx.current];
-    const correct = uci === expected || game.status.kind === 'checkmate' || !!p.accept?.includes(uci);
-    if (!correct) {
-      if (!mistake.current) { mistake.current = true; savePuzzle(p.id, false); }
-      setMsg('Não é esse. Tente de novo!');
-      return false;
-    }
-    setHintLevel(0);
-    if (idx.current >= p.solution.length - 1 || game.status.kind === 'checkmate') {
-      finish();
-    } else {
-      setMsg('Bom lance! Continue…');
-      const reply = p.solution[idx.current + 1];
-      idx.current += 2;
-      timers.current.push(setTimeout(() => {
-        const m = parseUciMove(reply);
-        game.move(m.from as Square, m.to as Square, m.promotion);
-        input.rerender();
-      }, 450));
-    }
-    return true;
-  });
-
-  function finish() {
-    setStatus('solved');
-    if (!mistake.current) savePuzzle(puzzle!.id, true);
-    setMsg(mistake.current ? 'Resolvido — mas teve erro no caminho. Vai voltar para revisão.' : 'Correto! 🎉');
-  }
-
-  function showSolution() {
-    if (!puzzle) return;
-    if (!mistake.current) { mistake.current = true; savePuzzle(puzzle.id, false); }
-    // Joga o restante da solução.
-    const g = game;
-    let i = idx.current;
-    const seq = puzzle.solution.slice(i);
-    seq.forEach((u, k) => timers.current.push(setTimeout(() => {
-      const m = parseUciMove(u);
-      g.move(m.from as Square, m.to as Square, m.promotion);
-      input.rerender();
-      if (k === seq.length - 1) { setStatus('failed'); setMsg('Essa era a solução. Esse puzzle vai voltar para revisão.'); }
-    }, 600 * (k + 1))));
-    idx.current = puzzle.solution.length;
-  }
-
-  function next() {
-    const n = nextPuzzle(progress, PUZZLES, dayKey(), group.filter, puzzle?.id);
-    setPuzzleId(n?.id ?? null);
-  }
+  const [puzzle, setPuzzle] = useState<Puzzle | null>(() => nextPuzzle(progress, PUZZLES, dayKey(), group.filter));
 
   if (!puzzle) {
     return (
@@ -100,8 +33,77 @@ export function PuzzleScreen({ groupId, onExit }: { groupId: string; onExit: () 
       </SafeAreaView>
     );
   }
+  return (
+    <PuzzleBoard
+      key={puzzle.id}
+      puzzle={puzzle}
+      onExit={onExit}
+      onNext={() => setPuzzle(nextPuzzle(progress, PUZZLES, dayKey(), group.filter, puzzle.id))}
+    />
+  );
+}
 
-  const expected = puzzle.solution[idx.current];
+/** Uma tentativa de puzzle. Trocar de puzzle remonta o componente (key), zerando todo o estado. */
+function PuzzleBoard({ puzzle, onExit, onNext }: { puzzle: Puzzle; onExit: () => void; onNext: () => void }) {
+  const { progress, savePuzzle } = useProgress();
+  const game = useMemo(() => new Game(puzzle.fen), [puzzle.fen]);
+  const [, rerender] = useReducer((n: number) => n + 1, 0);
+  const [solIdx, setSolIdx] = useState(0); // posição na linha de solução
+  const [status, setStatus] = useState<Status>('playing');
+  const [msg, setMsg] = useState('');
+  const [hintLevel, setHintLevel] = useState(0);
+  const mistake = useRef(false);
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+
+  useEffect(() => {
+    const t = timers.current;
+    return () => t.forEach(clearTimeout);
+  }, []);
+
+  function markMistake() {
+    if (!mistake.current) { mistake.current = true; savePuzzle(puzzle.id, false); }
+  }
+
+  function playLater(uci: string, delay: number, after?: () => void) {
+    timers.current.push(setTimeout(() => {
+      const m = parseUciMove(uci);
+      game.move(m.from as Square, m.to as Square, m.promotion);
+      rerender();
+      after?.();
+    }, delay));
+  }
+
+  const input = useBoardInput(game, status === 'playing' && game.turn === puzzle.turn, (uci) => {
+    const correct = uci === puzzle.solution[solIdx] || game.status.kind === 'checkmate' || !!puzzle.accept?.includes(uci);
+    if (!correct) {
+      markMistake();
+      setMsg('Não é esse. Tente de novo!');
+      return false;
+    }
+    setHintLevel(0);
+    if (solIdx >= puzzle.solution.length - 1 || game.status.kind === 'checkmate') {
+      setStatus('solved');
+      if (!mistake.current) savePuzzle(puzzle.id, true);
+      setMsg(mistake.current ? 'Resolvido — mas teve erro no caminho. Vai voltar para revisão.' : 'Correto! 🎉');
+    } else {
+      setMsg('Bom lance! Continue…');
+      playLater(puzzle.solution[solIdx + 1], 450);
+      setSolIdx(solIdx + 2);
+    }
+    return true;
+  });
+
+  function showSolution() {
+    markMistake();
+    const seq = puzzle.solution.slice(solIdx);
+    seq.forEach((u, k) => playLater(u, 600 * (k + 1), k === seq.length - 1 ? () => {
+      setStatus('failed');
+      setMsg('Essa era a solução. Esse puzzle vai voltar para revisão.');
+    } : undefined));
+    setSolIdx(puzzle.solution.length);
+  }
+
+  const expected = puzzle.solution[solIdx];
   const hintSquares: Square[] =
     hintLevel === 0 || !expected || status !== 'playing' ? [] : hintLevel === 1 ? [expected.slice(0, 2) as Square] : [expected.slice(0, 2) as Square, expected.slice(2, 4) as Square];
   const last = game.lastMove;
@@ -130,11 +132,11 @@ export function PuzzleScreen({ groupId, onExit }: { groupId: string; onExit: () 
       <View style={styles.buttons}>
         {status === 'playing' ? (
           <>
-            <Btn label={hintLevel === 0 ? '💡 Dica' : '💡 Mais dica'} tone="blue" disabled={hintLevel >= 2} onPress={() => { setHintLevel((h) => h + 1); force((n) => n + 1); }} />
+            <Btn label={hintLevel === 0 ? '💡 Dica' : '💡 Mais dica'} tone="blue" disabled={hintLevel >= 2} onPress={() => setHintLevel((h) => h + 1)} />
             <Btn label="Ver solução" tone="gray" onPress={showSolution} />
           </>
         ) : (
-          <Btn label="Próximo puzzle ›" onPress={next} />
+          <Btn label="Próximo puzzle ›" onPress={onNext} />
         )}
       </View>
       <PromotionModal visible={!!input.pending} onChoose={input.choosePromotion} />

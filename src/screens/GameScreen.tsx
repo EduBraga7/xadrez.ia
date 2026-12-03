@@ -35,7 +35,6 @@ export function GameScreen({ config, onExit }: { config: GameConfig; onExit: () 
   const [selected, setSelected] = useState<Square | null>(null);
   const [pending, setPending] = useState<{ from: Square; to: Square } | null>(null);
   const [flipped, setFlipped] = useState(playerColor === 'b');
-  const [thinking, setThinking] = useState(false);
   const [hint, setHint] = useState<{ from: Square; to: Square } | null>(null);
   const [hintBusy, setHintBusy] = useState(false);
   const [showThreats, setShowThreats] = useState(false);
@@ -48,6 +47,7 @@ export function GameScreen({ config, onExit }: { config: GameConfig; onExit: () 
 
   const over = game.status.kind !== 'playing';
   const humanTurn = !vsComputer || game.turn === playerColor;
+  const thinking = vsComputer && !over && !humanTurn;
   const targets = selected && humanTurn ? game.legalTargets(selected) : [];
   const last = game.lastMove;
   const fen = game.fen;
@@ -56,11 +56,9 @@ export function GameScreen({ config, onExit }: { config: GameConfig; onExit: () 
   useEffect(() => {
     if (!vsComputer || !engine || over || humanTurn || !level) return;
     const ver = version.current;
-    setThinking(true);
     const { go, opts } = levelSearch(level);
     engine.search(fen, go, opts).then((r) => {
       if (ver !== version.current) return;
-      setThinking(false);
       if (r.bestMove) {
         const m = parseUciMove(r.bestMove);
         game.move(m.from as Square, m.to as Square, m.promotion);
@@ -81,7 +79,6 @@ export function GameScreen({ config, onExit }: { config: GameConfig; onExit: () 
 
   function invalidate() {
     version.current++;
-    setThinking(false);
     setHint(null);
     setSelected(null);
     engine?.stop();

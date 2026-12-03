@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import React, { createContext, useContext, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { WebView, WebViewMessageEvent } from 'react-native-webview';
 import { STOCKFISH_JS, STOCKFISH_WASM_B64 } from './engineAssets.generated';
@@ -14,26 +14,35 @@ const EngineContext = createContext<EngineState>({ status: 'loading', engine: nu
 
 export const useEngine = () => useContext(EngineContext);
 
+/** Ponte entre o UciEngine e o WebView: guarda comandos até a página ficar pronta. */
+class WebViewBridge implements Transport {
+  ready = false;
+  private pending: string[] = [];
+  private lineCb: (l: string) => void = () => {};
+  private inject: (js: string) => void = () => {};
+
+  attach(w: { injectJavaScript(js: string): void } | null) {
+    this.inject = w ? (js) => w.injectJavaScript(js) : () => {};
+  }
+
+  send(cmd: string) {
+    if (this.ready) this.inject(`window.sfSend(${JSON.stringify(cmd)});true;`);
+    else this.pending.push(cmd);
+  }
+  onLine(cb: (l: string) => void) { this.lineCb = cb; }
+  emit(line: string) { this.lineCb(line); }
+  markReady() {
+    this.ready = true;
+    this.pending.splice(0).forEach((c) => this.send(c));
+  }
+}
+
 /** Carrega o Stockfish numa WebView invisível e expõe um UciEngine pronto para uso. */
 export function EngineProvider({ children }: { children: React.ReactNode }) {
-  const webRef = useRef<WebView<unknown>>(null);
   const [state, setState] = useState<EngineState>({ status: 'loading', engine: null });
-  const html = useMemo(() => buildEngineHtml(STOCKFISH_JS, STOCKFISH_WASM_B64), []);
-
-  const lineCb = useRef<(l: string) => void>(() => {});
-  const readyRef = useRef(false);
-  const pending = useRef<string[]>([]);
-
-  const transport = useMemo<Transport>(() => {
-    const flush = (cmd: string) =>
-      webRef.current?.injectJavaScript(`window.sfSend(${JSON.stringify(cmd)});true;`);
-    return {
-      send: (cmd) => (readyRef.current ? flush(cmd) : pending.current.push(cmd)),
-      onLine: (cb) => { lineCb.current = cb; },
-    };
-  }, []);
-
-  const engine = useMemo(() => new UciEngine(transport), [transport]);
+  const [html] = useState(() => buildEngineHtml(STOCKFISH_JS, STOCKFISH_WASM_B64));
+  const [bridge] = useState(() => new WebViewBridge());
+  const [engine] = useState(() => new UciEngine(bridge));
 
   // Se o motor não ficar pronto em 30 s, mostra erro em vez de ficar carregando para sempre.
   useEffect(() => {
@@ -48,11 +57,10 @@ export function EngineProvider({ children }: { children: React.ReactNode }) {
     const tag = data.slice(0, 2);
     const body = data.slice(2);
     if (tag === 'R:') {
-      readyRef.current = true;
-      pending.current.splice(0).forEach((c) => transport.send(c));
+      bridge.markReady();
       engine.init().then(() => setState({ status: 'ready', engine }));
     } else if (tag === 'L:') {
-      lineCb.current(body);
+      bridge.emit(body);
     } else if (tag === 'E:') {
       setState({ status: 'error', engine: null, message: body });
     }
@@ -63,7 +71,7 @@ export function EngineProvider({ children }: { children: React.ReactNode }) {
       {children}
       <View style={styles.hidden} pointerEvents="none">
         <WebView<unknown>
-          ref={webRef}
+          ref={(w) => bridge.attach(w)}
           originWhitelist={['*']}
           source={{ html, baseUrl: 'https://localhost/' }}
           javaScriptEnabled

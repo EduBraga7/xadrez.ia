@@ -13,7 +13,7 @@ export type GameConfig =
   | { mode: 'local' }
   | { mode: 'computer'; levelId: number; playerColor: Color };
 
-export type Route = 'lessons' | { puzzles: string };
+export type Route = 'lessons' | 'analysis' | { puzzles: string };
 
 export function MenuScreen({ onStart, onOpen }: { onStart: (c: GameConfig) => void; onOpen: (r: Route) => void }) {
   const { progress } = useProgress();
@@ -40,6 +40,9 @@ export function MenuScreen({ onStart, onOpen }: { onStart: (c: GameConfig) => vo
           <View key={g.id} style={{ flex: 1 }}><Btn label={g.label} tone="blue" onPress={() => onOpen({ puzzles: g.id })} /></View>
         ))}
       </View>
+
+      <Text style={styles.section}>Analisar</Text>
+      <Btn label="🔍 Analisar minhas partidas" tone="blue" onPress={() => onOpen('analysis')} />
 
       <Text style={styles.section}>Jogar contra o computador</Text>
       <View style={styles.levels}>
