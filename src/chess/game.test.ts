@@ -66,3 +66,31 @@ test('rei em xeque é localizado', () => {
   const g = new Game('4k3/8/8/8/8/8/4R3/4K3 b - - 0 1');
   expect(g.checkedKingSquare()).toBe('e8');
 });
+
+describe('threatenedPieces', () => {
+  test('posição inicial: nada ameaçado', () => {
+    const g = new Game();
+    expect(g.threatenedPieces('w')).toEqual([]);
+    expect(g.threatenedPieces('b')).toEqual([]);
+  });
+
+  test('peça atacada e sem defesa', () => {
+    // Cavalo branco em e5 atacado pelo peão... sem defesa: dama preta ataca Cc3? usamos caso simples
+    const g = new Game('4k3/8/8/4n3/8/8/8/R3K3 w - - 0 1'); // torre a1 não ataca nada
+    expect(g.threatenedPieces('b')).toEqual([]);
+    const h = new Game('4k3/8/8/4n3/8/8/8/4RK2 b - - 0 1'); // torre e1 ataca cavalo e5 sem defesa
+    expect(h.threatenedPieces('b')).toEqual(['e5']);
+  });
+
+  test('atacada por peça de menor valor, mesmo defendida', () => {
+    // dama branca em d4 atacada por cavalo preto em f5, defendida pela torre d1
+    const g = new Game('4k3/8/8/5n2/3Q4/8/8/3RK3 w - - 0 1');
+    expect(g.threatenedPieces('w')).toEqual(['d4']);
+  });
+
+  test('atacada mas bem defendida por troca igual não é ameaça', () => {
+    // cavalo branco d4 atacado por cavalo preto f5, defendido pela torre d1
+    const g = new Game('4k3/8/8/5n2/3N4/8/8/3RK3 w - - 0 1');
+    expect(g.threatenedPieces('w')).toEqual([]);
+  });
+});

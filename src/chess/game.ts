@@ -7,6 +7,8 @@ export type GameStatus =
   | { kind: 'checkmate'; winner: Color }
   | { kind: 'draw'; reason: 'stalemate' | 'insufficient' | 'repetition' | 'fifty-moves' };
 
+const VALUE: Record<PieceSymbol, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 };
+
 export type PromotionPiece = 'q' | 'r' | 'b' | 'n';
 
 /** Wrapper em volta do chess.js com a API que a UI precisa. */
@@ -74,6 +76,26 @@ export class Game {
       }
     }
     return null;
+  }
+
+  /**
+   * Peças de `color` (exceto o rei) que estão em perigo: atacadas e sem defesa,
+   * ou atacadas por uma peça de menor valor que elas.
+   */
+  threatenedPieces(color: Color): Square[] {
+    const opp: Color = color === 'w' ? 'b' : 'w';
+    const out: Square[] = [];
+    for (const row of this.chess.board()) {
+      for (const p of row) {
+        if (!p || p.color !== color || p.type === 'k') continue;
+        const attackers = this.chess.attackers(p.square, opp);
+        if (attackers.length === 0) continue;
+        const defended = this.chess.attackers(p.square, color).length > 0;
+        const cheapest = Math.min(...attackers.map((a) => VALUE[this.chess.get(a)!.type]));
+        if (!defended || cheapest < VALUE[p.type]) out.push(p.square);
+      }
+    }
+    return out;
   }
 
   get status(): GameStatus {

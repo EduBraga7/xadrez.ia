@@ -18,11 +18,15 @@ type Props = {
   targets: Square[];
   lastMove?: { from: Square; to: Square };
   checkSquare: Square | null;
+  /** Lance sugerido (dica). */
+  hint?: { from: Square; to: Square } | null;
+  /** Casas de peças ameaçadas. */
+  threats?: Square[];
   flipped?: boolean;
   onPressSquare: (sq: Square) => void;
 };
 
-export function Board({ board, selected, targets, lastMove, checkSquare, flipped, onPressSquare }: Props) {
+export function Board({ board, selected, targets, lastMove, checkSquare, hint, threats, flipped, onPressSquare }: Props) {
   const { width } = useWindowDimensions();
   const size = Math.min(width, 520);
   const cell = size / 8;
@@ -40,6 +44,8 @@ export function Board({ board, selected, targets, lastMove, checkSquare, flipped
             const isTarget = targets.includes(sq);
             let bg = dark ? DARK : LIGHT;
             if (lastMove && (sq === lastMove.from || sq === lastMove.to)) bg = dark ? '#B9CA43' : '#F5F682';
+            if (hint && (sq === hint.from || sq === hint.to)) bg = '#6FA8DC';
+            if (threats?.includes(sq)) bg = '#F0A04B';
             if (sq === selected) bg = '#F6F669';
             if (sq === checkSquare) bg = '#E8574F';
             return (
