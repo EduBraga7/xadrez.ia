@@ -132,3 +132,27 @@ test('pergunta de ameaça descreve o cenário "se passasse a vez"', () => {
   expect(p).toContain('essa é a ameaça');
   expect(p).not.toContain('Melhor lance do motor:');
 });
+
+describe('adaptador Gemini', () => {
+  const { geminiClient } = require('./gemini');
+  const mk = (data: any, status = 200, calls: any[] = []) =>
+    geminiClient('CHAVE', async (url: string, init: any) => { calls.push({ url, init }); return { ok: status < 400, status, json: async () => data }; });
+
+  test('envia a chave no cabeçalho (não na URL) e devolve texto no formato esperado', async () => {
+    const calls: any[] = [];
+    const c = mk({ candidates: [{ content: { parts: [{ text: 'Olá' }] } }] }, 200, calls);
+    const r = await handleCoach(req(REVIEW), { client: c, token: 's3gredo', model: 'gemini-x' });
+    expect(await r.json()).toEqual({ text: 'Olá' });
+    expect(calls[0].url).toContain('models/gemini-x:generateContent');
+    expect(calls[0].url).not.toContain('CHAVE');
+    expect(calls[0].init.headers['x-goog-api-key']).toBe('CHAVE');
+  });
+  test('bloqueio de segurança vira refused', async () => {
+    const c = mk({ promptFeedback: { blockReason: 'SAFETY' } });
+    expect(await (await handleCoach(req(REVIEW), { client: c, token: 's3gredo' })).json()).toEqual({ text: null, refused: true });
+  });
+  test('429 do Google vira 503 amigável', async () => {
+    const c = mk({}, 429);
+    expect((await handleCoach(req(REVIEW), { client: c, token: 's3gredo' })).status).toBe(503);
+  });
+});
