@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { Modal, SafeAreaView, ScrollView, StyleSheet, Switch, Text, View, useWindowDimensions } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Board } from '../components/Board';
 import { EvalBar } from '../components/EvalBar';
 import { Game, PromotionPiece, Square } from '../chess/game';
@@ -9,7 +10,10 @@ import { Score, parseUciMove } from '../engine/uci';
 import { CoachCard } from '../components/CoachCard';
 import { nullMoveFen, positionFacts } from '../coach/facts';
 import { useCoach } from '../coach/useCoach';
-import { Btn } from '../ui';
+import { newGameId, playedGameInfo } from '../analysis/saved';
+import { removeGame, saveGame } from '../analysis/storage';
+import { Btn, IconBtn } from '../ui';
+import { C, R } from '../theme';
 import type { GameConfig } from './MenuScreen';
 
 const PROMO: { p: PromotionPiece; label: string }[] = [
@@ -27,8 +31,32 @@ function statusText(g: Game): string {
   return `${g.turn === 'w' ? 'Brancas' : 'Pretas'} jogam${s.check ? ' — xeque!' : ''}`;
 }
 
+const today = () => new Date().toISOString().slice(0, 10).replace(/-/g, '.');
+
+function PlayerBar({ name, sub, color, active }: { name: string; sub?: string; color: 'w' | 'b'; active: boolean }) {
+  return (
+    <View style={styles.player}>
+      <View style={[styles.piece, color === 'w' ? styles.pieceW : styles.pieceB]} />
+      <View style={{ flex: 1 }}>
+        <Text style={styles.playerName}>{name}</Text>
+        {!!sub && <Text style={styles.playerSub}>{sub}</Text>}
+      </View>
+      {active && <View style={styles.turnDot} />}
+    </View>
+  );
+}
+
+function Pill({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} style={[styles.pill, on && styles.pillOn]}>
+      <Text style={[styles.pillText, on && { color: C.text }]}>{on ? '✓ ' : ''}{label}</Text>
+    </Pressable>
+  );
+}
+
 export function GameScreen({ config, onExit }: { config: GameConfig; onExit: () => void }) {
   const { engine } = useEngine();
+  const insets = useSafeAreaInsets();
   const vsComputer = config.mode === 'computer';
   const playerColor = config.mode === 'computer' ? config.playerColor : null;
   const level = config.mode === 'computer' ? LEVELS.find((l) => l.id === config.levelId)! : null;
@@ -49,6 +77,11 @@ export function GameScreen({ config, onExit }: { config: GameConfig; onExit: () 
   const [coachBusy, setCoachBusy] = useState(false);
   const { width } = useWindowDimensions();
   const boardSize = Math.min(width, 520);
+  const historyRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+
+  // Identidade da partida salva (muda em "Novo").
+  const gameId = useRef(newGameId());
+  const saved = useRef(false);
 
   const over = game.status.kind !== 'playing';
   const humanTurn = !vsComputer || game.turn === playerColor;
@@ -56,6 +89,23 @@ export function GameScreen({ config, onExit }: { config: GameConfig; onExit: () 
   const targets = selected && humanTurn ? game.legalTargets(selected) : [];
   const last = game.lastMove;
   const fen = game.fen;
+  const opponentMoved = !!last && vsComputer && last.color !== playerColor;
+
+  // Salva a partida no celular a cada lance (e remove se voltou ao início).
+  useEffect(() => {
+    if (game.history.length === 0) {
+      if (saved.current) { saved.current = false; removeGame(gameId.current); }
+      return;
+    }
+    const pgn = game.pgn({
+      Event: 'Partida no Xadrez IA', Site: 'Xadrez IA', Date: today(),
+      White: playerColor === 'b' ? level!.name : playerColor === 'w' ? 'Você' : 'Brancas',
+      Black: playerColor === 'w' ? level!.name : playerColor === 'b' ? 'Você' : 'Pretas',
+      Result: game.result,
+    });
+    const info = playedGameInfo(pgn, gameId.current, playerColor);
+    if (info) { saved.current = true; saveGame(info); }
+  }, [fen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Lance do computador.
   useEffect(() => {
@@ -126,6 +176,9 @@ export function GameScreen({ config, onExit }: { config: GameConfig; onExit: () 
 
   function newGame() {
     invalidate();
+    // A partida anterior continua salva; a nova ganha outro id.
+    gameId.current = newGameId();
+    saved.current = false;
     while (game.undo()) { /* limpa */ }
     setScore(null);
     rerender();
@@ -165,45 +218,78 @@ export function GameScreen({ config, onExit }: { config: GameConfig; onExit: () 
 
   const threatColor = playerColor ?? game.turn;
   const threats = showThreats && !over ? game.threatenedPieces(threatColor) : [];
-  const title = vsComputer ? `vs ${level!.name} (~${level!.approxElo})` : 'Dois jogadores';
+
+  // Quem aparece em cima/embaixo depende de o tabuleiro estar girado.
+  const bottomColor: 'w' | 'b' = flipped ? 'b' : 'w';
+  const topColor: 'w' | 'b' = flipped ? 'w' : 'b';
+  const sideName = (c: 'w' | 'b') =>
+    vsComputer ? (c === playerColor ? 'Você' : level!.name) : c === 'w' ? 'Brancas' : 'Pretas';
+  const sideSub = (c: 'w' | 'b') => (vsComputer && c !== playerColor ? `Computador · ~${level!.approxElo}` : undefined);
+
+  const statusMsg = thinking
+    ? `${level!.name} está pensando…`
+    : over
+      ? statusText(game)
+      : opponentMoved
+        ? `${level!.name} jogou ${last!.san}${game.status.kind === 'playing' && game.status.check ? ' — xeque!' : ''}`
+        : statusText(game);
 
   return (
-    <SafeAreaView style={styles.container}>
+    <View style={[styles.container, { paddingTop: insets.top + 8 }]}>
       <View style={styles.header}>
-        <Btn label="‹ Menu" tone="gray" onPress={onExit} />
-        <Text style={styles.title}>{title}</Text>
+        <Pressable onPress={onExit} style={styles.back} hitSlop={8}><Text style={styles.backText}>‹</Text></Pressable>
+        <Text style={styles.title}>{vsComputer ? 'Contra o computador' : 'Dois jogadores'}</Text>
+        <View style={styles.back} />
       </View>
-      <Text style={styles.status}>{thinking ? 'Computador pensando…' : statusText(game)}</Text>
-      {vsComputer && showEval && <EvalBar score={score} width={boardSize} />}
-      <View style={{ height: 8 }} />
-      <Board
-        board={game.board}
-        selected={selected}
-        targets={targets}
-        lastMove={last ? { from: last.from, to: last.to } : undefined}
-        checkSquare={game.checkedKingSquare()}
-        hint={hint}
-        threats={threats}
-        flipped={flipped}
-        onPressSquare={onPressSquare}
-      />
-      <View style={styles.buttons}>
-        {vsComputer && <Btn label={hintBusy ? 'Pensando…' : '💡 Dica'} tone="blue" disabled={!humanTurn || over || hintBusy} onPress={askHint} />}
-        {vsComputer && <Btn label={coachBusy ? 'Coach…' : '🎓 Por quê?'} tone="green" disabled={!humanTurn || over || coachBusy} onPress={() => askCoachAbout('best')} />}
-        {vsComputer && <Btn label="⚠️ Ameaças?" tone="gray" disabled={!humanTurn || over || coachBusy} onPress={() => askCoachAbout('threat')} />}
-        <Btn label="Desfazer" tone="gray" onPress={undo} />
-        <Btn label="Girar" tone="gray" onPress={() => setFlipped((f) => !f)} />
-        <Btn label="Novo" onPress={newGame} />
-      </View>
-      <CoachCard loading={coach.loading} text={coach.text} error={coach.error} />
-      {vsComputer && (
-        <View style={styles.switches}>
-          <View style={styles.switchRow}><Switch value={showThreats} onValueChange={setShowThreats} /><Text style={styles.switchText}>Avisar peças ameaçadas</Text></View>
-          <View style={styles.switchRow}><Switch value={showEval} onValueChange={setShowEval} /><Text style={styles.switchText}>Barra de avaliação</Text></View>
+
+      <ScrollView contentContainerStyle={{ alignItems: 'center', paddingBottom: insets.bottom + 24 }} showsVerticalScrollIndicator={false}>
+        <View style={{ width: boardSize, paddingHorizontal: 12 }}>
+          <PlayerBar name={sideName(topColor)} sub={sideSub(topColor)} color={topColor} active={!over && game.turn === topColor} />
         </View>
-      )}
-      <ScrollView style={styles.history} contentContainerStyle={styles.historyContent}>
-        <Text style={styles.historyText}>{pairs.join('   ') || 'Faça o primeiro lance.'}</Text>
+        {vsComputer && showEval && <EvalBar score={score} width={boardSize} />}
+        <Board
+          board={game.board}
+          selected={selected}
+          targets={targets}
+          lastMove={last ? { from: last.from, to: last.to } : undefined}
+          lastMoveBy={opponentMoved ? 'opponent' : 'me'}
+          checkSquare={game.checkedKingSquare()}
+          hint={hint}
+          threats={threats}
+          flipped={flipped}
+          onPressSquare={onPressSquare}
+        />
+        <View style={{ width: boardSize, paddingHorizontal: 12 }}>
+          <PlayerBar name={sideName(bottomColor)} sub={sideSub(bottomColor)} color={bottomColor} active={!over && game.turn === bottomColor} />
+        </View>
+
+        <View style={[styles.status, opponentMoved && !over && styles.statusOpp, over && styles.statusEnd]}>
+          <Text style={styles.statusText}>{statusMsg}</Text>
+        </View>
+
+        <View style={[styles.actions, { width: boardSize }]}>
+          {vsComputer && <IconBtn icon="💡" label={hintBusy ? '…' : 'Dica'} tone="blue" disabled={!humanTurn || over || hintBusy} onPress={askHint} />}
+          {vsComputer && <IconBtn icon="🎓" label={coachBusy ? '…' : 'Por quê?'} tone="green" disabled={!humanTurn || over || coachBusy} onPress={() => askCoachAbout('best')} />}
+          {vsComputer && <IconBtn icon="⚠️" label="Ameaças?" disabled={!humanTurn || over || coachBusy} onPress={() => askCoachAbout('threat')} />}
+          <IconBtn icon="↩️" label="Desfazer" onPress={undo} />
+          <IconBtn icon="🔄" label="Girar" onPress={() => setFlipped((f) => !f)} />
+          <IconBtn icon="➕" label="Novo" onPress={newGame} />
+        </View>
+
+        <CoachCard loading={coach.loading} text={coach.text} error={coach.error} />
+
+        {vsComputer && (
+          <View style={styles.pills}>
+            <Pill label="Avisar peças ameaçadas" on={showThreats} onPress={() => setShowThreats((v) => !v)} />
+            <Pill label="Barra de avaliação" on={showEval} onPress={() => setShowEval((v) => !v)} />
+          </View>
+        )}
+
+        <View style={[styles.history, { width: boardSize }]}>
+          <ScrollView ref={historyRef} horizontal showsHorizontalScrollIndicator={false} onContentSizeChange={() => historyRef.current?.scrollToEnd({ animated: true })} contentContainerStyle={{ gap: 8, paddingHorizontal: 12 }}>
+            {pairs.length === 0 ? <Text style={styles.historyEmpty}>Faça o primeiro lance.</Text> : pairs.map((p, i) => <Text key={i} style={styles.historyItem}>{p}</Text>)}
+          </ScrollView>
+        </View>
       </ScrollView>
 
       <Modal transparent visible={!!pending} animationType="fade">
@@ -214,23 +300,36 @@ export function GameScreen({ config, onExit }: { config: GameConfig; onExit: () 
           </View>
         </View>
       </Modal>
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#262421', alignItems: 'center', paddingTop: 36 },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 12, alignSelf: 'stretch', paddingHorizontal: 12, marginBottom: 6 },
-  title: { color: '#fff', fontSize: 16, fontWeight: '700' },
-  status: { color: '#fff', fontSize: 16, fontWeight: '600', marginBottom: 8 },
-  buttons: { flexDirection: 'row', gap: 8, marginTop: 12, flexWrap: 'wrap', justifyContent: 'center' },
-  switches: { alignSelf: 'stretch', paddingHorizontal: 16, marginTop: 6 },
-  switchRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  switchText: { color: '#d0d0d0' },
-  history: { alignSelf: 'stretch', paddingHorizontal: 16, marginTop: 8 },
-  historyContent: { paddingBottom: 24 },
-  historyText: { color: '#bababa', fontSize: 15, lineHeight: 24 },
+  container: { flex: 1, backgroundColor: C.bg },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12, paddingBottom: 6 },
+  back: { width: 40, height: 40, borderRadius: 20, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center' },
+  backText: { color: C.text, fontSize: 26, lineHeight: 28, marginTop: -2 },
+  title: { color: C.text, fontSize: 16, fontWeight: '700' },
+  player: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 },
+  piece: { width: 26, height: 26, borderRadius: 13, borderWidth: 2 },
+  pieceW: { backgroundColor: '#f0f0f0', borderColor: '#bbb' },
+  pieceB: { backgroundColor: '#2b2b2b', borderColor: '#777' },
+  playerName: { color: C.text, fontWeight: '700', fontSize: 15 },
+  playerSub: { color: C.muted, fontSize: 12 },
+  turnDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: C.green },
+  status: { marginTop: 8, backgroundColor: C.card, paddingVertical: 8, paddingHorizontal: 16, borderRadius: 999 },
+  statusOpp: { backgroundColor: '#4a3a1c' },
+  statusEnd: { backgroundColor: '#2f4a3a' },
+  statusText: { color: C.text, fontWeight: '600', fontSize: 14 },
+  actions: { flexDirection: 'row', gap: 6, marginTop: 12, paddingHorizontal: 8 },
+  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12, paddingHorizontal: 12, justifyContent: 'center' },
+  pill: { paddingVertical: 6, paddingHorizontal: 12, borderRadius: 999, backgroundColor: C.card, borderWidth: 1, borderColor: C.line },
+  pillOn: { borderColor: C.green },
+  pillText: { color: C.muted, fontSize: 12, fontWeight: '600' },
+  history: { marginTop: 12 },
+  historyItem: { color: C.muted, fontSize: 14, backgroundColor: C.card, paddingVertical: 4, paddingHorizontal: 10, borderRadius: R.sm, overflow: 'hidden' },
+  historyEmpty: { color: C.muted, fontSize: 14 },
   modalBg: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center' },
-  modal: { backgroundColor: '#3a3835', padding: 20, borderRadius: 12, gap: 10, minWidth: 220 },
-  modalTitle: { color: '#fff', fontSize: 16, fontWeight: '700', marginBottom: 6 },
+  modal: { backgroundColor: C.card, padding: 20, borderRadius: R.lg, gap: 10, minWidth: 240 },
+  modalTitle: { color: C.text, fontSize: 16, fontWeight: '700', marginBottom: 6 },
 });

@@ -123,3 +123,36 @@ describe('análise com Stockfish real', () => {
     expect(await analyzeGame(SCHOLAR, search, undefined, () => ++n > 2)).toBeNull();
   });
 });
+
+describe('partidas salvas', () => {
+  const { playedGameInfo, outcome, upsert } = require('./saved');
+  const { Game } = require('../chess/game');
+
+  test('PGN de uma partida jogada no app volta como GameInfo', () => {
+    const g = new Game();
+    g.move('e2', 'e4'); g.move('e7', 'e5'); g.move('d1', 'h5'); g.move('b8', 'c6');
+    g.move('f1', 'c4'); g.move('g8', 'f6'); g.move('h5', 'f7');
+    expect(g.result).toBe('1-0');
+    const pgn = g.pgn({ White: 'Você', Black: 'Aprendiz', Result: g.result, Date: '2026.12.04' });
+    const info = playedGameInfo(pgn, 'p1', 'w', 123);
+    expect(info).toMatchObject({ id: 'p1', white: 'Você', black: 'Aprendiz', result: '1-0', plies: 7, source: 'played', mine: 'w', savedAt: 123 });
+    expect(outcome(info)).toBe('win');
+    expect(replay(info.pgn).sans).toHaveLength(7);
+  });
+  test('sem lances não há o que salvar', () => {
+    expect(playedGameInfo(new Game().pgn({ White: 'a', Black: 'b' }), 'p2', 'w')).toBeNull();
+  });
+  test('resultado do ponto de vista do usuário', () => {
+    const base = { id: 'x', white: 'a', black: 'b', date: '', plies: 2, pgn: '' };
+    expect(outcome({ ...base, result: '0-1', mine: 'w' })).toBe('loss');
+    expect(outcome({ ...base, result: '0-1', mine: 'b' })).toBe('win');
+    expect(outcome({ ...base, result: '1/2-1/2', mine: 'b' })).toBe('draw');
+    expect(outcome({ ...base, result: '*', mine: 'b' })).toBe('open');
+    expect(outcome({ ...base, result: '1-0' })).toBe('unknown');
+  });
+  test('upsert substitui pelo id e respeita o limite', () => {
+    const mk = (id: string) => ({ id, white: '', black: '', result: '*', date: '', plies: 1, pgn: id });
+    expect(upsert([mk('a'), mk('b')], mk('b'), 10).map((g: any) => g.id)).toEqual(['b', 'a']);
+    expect(upsert([mk('a'), mk('b')], mk('c'), 2).map((g: any) => g.id)).toEqual(['c', 'a']);
+  });
+});

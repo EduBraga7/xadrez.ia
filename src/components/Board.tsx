@@ -11,12 +11,15 @@ const GLYPH: Record<PieceSymbol, string> = {
 
 const LIGHT = '#EBECD0';
 const DARK = '#739552';
+const ARROW = '#E8743B';
 
 type Props = {
   board: Cell[][];
   selected: Square | null;
   targets: Square[];
   lastMove?: { from: Square; to: Square };
+  /** 'opponent' = lance do adversário: destaque âmbar e seta. */
+  lastMoveBy?: 'me' | 'opponent';
   checkSquare: Square | null;
   /** Lance sugerido (dica). */
   hint?: { from: Square; to: Square } | null;
@@ -26,10 +29,15 @@ type Props = {
   onPressSquare: (sq: Square) => void;
 };
 
-export function Board({ board, selected, targets, lastMove, checkSquare, hint, threats, flipped, onPressSquare }: Props) {
+export function Board({ board, selected, targets, lastMove, lastMoveBy, checkSquare, hint, threats, flipped, onPressSquare }: Props) {
   const { width } = useWindowDimensions();
   const size = Math.min(width, 520);
   const cell = size / 8;
+  const center = (sq: Square) => {
+    const f = 'abcdefgh'.indexOf(sq[0]);
+    const rk = Number(sq[1]) - 1;
+    return { x: ((flipped ? 7 - f : f) + 0.5) * cell, y: ((flipped ? rk : 7 - rk) + 0.5) * cell };
+  };
   const rows = flipped ? [...board].reverse().map((r) => [...r].reverse()) : board;
 
   return (
@@ -43,7 +51,9 @@ export function Board({ board, selected, targets, lastMove, checkSquare, hint, t
             const dark = (file + rank) % 2 === 0;
             const isTarget = targets.includes(sq);
             let bg = dark ? DARK : LIGHT;
-            if (lastMove && (sq === lastMove.from || sq === lastMove.to)) bg = dark ? '#B9CA43' : '#F5F682';
+            if (lastMove && (sq === lastMove.from || sq === lastMove.to)) {
+              bg = lastMoveBy === 'opponent' ? (dark ? '#D9962B' : '#F4C45A') : dark ? '#B9CA43' : '#F5F682';
+            }
             if (hint && (sq === hint.from || sq === hint.to)) bg = '#6FA8DC';
             if (threats?.includes(sq)) bg = '#F0A04B';
             if (sq === selected) bg = '#F6F669';
@@ -78,12 +88,33 @@ export function Board({ board, selected, targets, lastMove, checkSquare, hint, t
           })}
         </View>
       ))}
+      {lastMove && lastMoveBy === 'opponent' && <Arrow from={center(lastMove.from)} to={center(lastMove.to)} cell={cell} />}
+    </View>
+  );
+}
+
+/** Seta feita só com Views (sem biblioteca de SVG): uma barra girada + bolinha no destino. */
+function Arrow({ from, to, cell }: { from: { x: number; y: number }; to: { x: number; y: number }; cell: number }) {
+  const dx = to.x - from.x, dy = to.y - from.y;
+  const len = Math.hypot(dx, dy);
+  if (len < 1) return null;
+  const h = cell * 0.2, dot = cell * 0.42;
+  return (
+    <View pointerEvents="none" style={styles.arrowLayer}>
+      <View
+        style={{
+          position: 'absolute', left: from.x, top: from.y - h / 2, width: len - dot * 0.3, height: h,
+          borderRadius: h, backgroundColor: ARROW, transformOrigin: 'left center', transform: [{ rotate: `${Math.atan2(dy, dx)}rad` }],
+        }}
+      />
+      <View style={{ position: 'absolute', left: to.x - dot / 2, top: to.y - dot / 2, width: dot, height: dot, borderRadius: dot, backgroundColor: ARROW }} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row' },
+  arrowLayer: { ...StyleSheet.absoluteFill as object, opacity: 0.75 },
   white: { color: '#fff', textShadowColor: '#000', textShadowRadius: 2, textShadowOffset: { width: 0, height: 0 } },
   black: { color: '#1b1b1b' },
   dot: { position: 'absolute', backgroundColor: 'rgba(0,0,0,0.22)' },

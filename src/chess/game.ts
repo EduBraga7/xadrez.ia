@@ -62,6 +62,19 @@ export class Game {
     }
   }
 
+  /** PGN da partida (com cabeçalhos) para guardar e analisar depois. */
+  pgn(headers: Record<string, string>): string {
+    for (const [k, v] of Object.entries(headers)) this.chess.setHeader(k, v);
+    return this.chess.pgn();
+  }
+
+  /** Resultado PGN: "1-0", "0-1", "1/2-1/2" ou "*" (em andamento/abandonada). */
+  get result(): string {
+    const s = this.status;
+    if (s.kind === 'checkmate') return s.winner === 'w' ? '1-0' : '0-1';
+    return s.kind === 'draw' ? '1/2-1/2' : '*';
+  }
+
   undo(): Move | null {
     return this.chess.undo();
   }

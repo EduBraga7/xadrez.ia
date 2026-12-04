@@ -9,6 +9,12 @@ export type GameInfo = {
   date: string;
   plies: number;
   pgn: string;
+  /** Jogada aqui no app ('played') ou importada ('imported'). Ausente = importada. */
+  source?: 'played' | 'imported';
+  /** Cor do usuário numa partida jogada aqui contra o computador. */
+  mine?: 'w' | 'b' | null;
+  /** Quando foi salva/atualizada (ms). */
+  savedAt?: number;
 };
 
 /** Hash simples e estável (djb2) para identificar a partida. */
