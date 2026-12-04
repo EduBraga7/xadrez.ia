@@ -1,0 +1,60 @@
+{
+  "expo": {
+    "name": "Xadrez IA",
+    "slug": "xadrezia",
+    "version": "1.2.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#1c1b19",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "package": "com.edubraga7.xadrezia",
+      "versionCode": 4
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "scheme": "xadrez",
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "backgroundColor": "#1c1b19",
+          "imageWidth": 220,
+          "resizeMode": "contain"
+        }
+      ],
+      "expo-updates",
+      "expo-secure-store",
+      "expo-web-browser"
+    ],
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0,
+      "url": "https://u.expo.dev/1d172440-4142-4c07-a49f-0f9bec30808e",
+      "requestHeaders": {
+        "expo-channel-name": "preview"
+      }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "1d172440-4142-4c07-a49f-0f9bec30808e"
+      }
+    },
+    "backgroundColor": "#1c1b19"
+  }
+}

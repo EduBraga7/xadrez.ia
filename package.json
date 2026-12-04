@@ -1,44 +1,19 @@
 {
-  "name": "xadrez.ia",
-  "version": "1.0.0",
-  "main": "expo-router/entry",
-  "dependencies": {
-    "@react-native-async-storage/async-storage": "^2.2.0",
-    "chess.js": "^1.4.0",
-    "expo": "~58.1.1",
-    "expo-constants": "~58.0.16",
-    "expo-linking": "~58.0.17",
-    "expo-router": "~58.0.34",
-    "expo-splash-screen": "~58.0.15",
-    "expo-status-bar": "~58.0.5",
-    "expo-updates": "~58.0.23",
-    "react": "19.3.0",
-    "react-native": "0.88.1",
-    "react-native-safe-area-context": "~5.11.1",
-    "react-native-screens": "~4.30.1",
-    "react-native-webview": "^14.0.1",
-    "stockfish": "^19.0.1"
-  },
-  "devDependencies": {
-    "@types/jest": "^30.0.0",
-    "@types/react": "~19.3.0",
-    "eslint": "^9.39.5",
-    "eslint-config-expo": "^58.0.4",
-    "jest": "^30.5.2",
-    "ts-jest": "^29.4.15",
-    "typescript": "~6.0.3"
-  },
+  "name": "xadrez-ia-monorepo",
+  "private": true,
+  "version": "0.0.0",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "scripts": {
-    "start": "expo start",
-    "android": "expo start --android",
-    "ios": "expo start --ios",
-    "web": "expo start --web",
-    "test": "jest",
-    "typecheck": "tsc --noEmit",
-    "postinstall": "node scripts/gen-engine.js",
-    "gen-engine": "node scripts/gen-engine.js",
-    "lint": "eslint src",
-    "update": "eas update --channel preview --message"
+    "mobile": "npm run start -w xadrez.ia",
+    "test": "npm test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present"
   },
-  "private": true
+  "overrides": {
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
+  }
 }

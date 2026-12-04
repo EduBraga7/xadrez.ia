@@ -44,8 +44,8 @@ Como a IA não "joga xadrez" sozinha, ela não inventa variantes: o motor dá os
 ## Destaques técnicos
 
 - **Motor de xadrez no aparelho, sem servidor.** O Stockfish (WebAssembly) roda numa WebView invisível e conversa com o app pelo protocolo **UCI**, com fila de buscas e descarte de respostas antigas ([`src/engine/`](src/engine)).
-- **IA com respostas verificáveis.** O app manda ao modelo um JSON com os fatos (posição, lances, avaliações), validado de forma estrita no cliente e no servidor ([`server/src/validate.ts`](server/src/validate.ts)). O prompt proíbe inventar lances fora dos dados.
-- **Dois modos de coach.** Uma função serverless na Vercel (token compartilhado, limite por IP, sem chave no app) ou o Gemini chamado direto do aparelho.
+- **IA com respostas verificáveis.** O app manda ao modelo um JSON com os fatos (posição, lances, avaliações), validado de forma estrita antes do envio ([`apps/mobile/src/coach/core/validate.ts`](apps/mobile/src/coach/core/validate.ts)). O prompt proíbe inventar lances fora dos dados.
+- **Coach no aparelho.** O Gemini é chamado direto do celular, com a chave guardada só nele.
 - **Análise no estilo Lichess.** Converte centipeões em probabilidade de vitória, classifica cada lance pela chance perdida e calcula a precisão ([`src/analysis/analyze.ts`](src/analysis/analyze.ts)).
 - **Conteúdo testado como código.** Cada posição das lições, cada puzzle e cada final é conferido nos testes: lances legais, mates verdadeiros e, quando marcado, o melhor lance do Stockfish.
 - **Entrega contínua.** O app recebe atualizações over-the-air pelo **EAS Update**, publicadas automaticamente por um workflow a cada push ([`.eas/workflows/`](.eas/workflows)).
@@ -67,7 +67,7 @@ flowchart LR
 ```
 
 ```
-src/
+apps/mobile/src/
 ├── app/          rotas (Expo Router): cada arquivo é uma tela
 ├── screens/      telas: jogo, puzzles, curso, análise, ajustes
 ├── engine/       Stockfish, UCI, níveis e bot adaptativo
@@ -78,31 +78,30 @@ src/
 ├── openings/     treino de repertório
 ├── progress/     meta diária, sequência e repetição espaçada
 └── components/   tabuleiro, peças, barra de avaliação, cartão do coach
-server/           função serverless do coach (Vercel)
-scripts/          geração do motor e dos puzzles
+apps/mobile/scripts/  geração do motor e dos puzzles
+apps/api/         login (Better Auth na Vercel, usuários no Neon)
+db/migrations/    esquema do banco (Neon Postgres)
 ```
 
 ## Stack
 
 **App:** Expo SDK 58 · React Native 0.88 · React 19 · TypeScript · Expo Router · chess.js · Stockfish (WASM) · AsyncStorage
-**Back-end:** Vercel Functions · Gemini API / Claude API
+**Back-end:** Neon Postgres (Data API + RLS) · Better Auth em Vercel Functions · Gemini API
 **Qualidade:** Jest (395 testes) · ESLint · `tsc --noEmit`
 **Entrega:** EAS Build (APK) · EAS Update (OTA) · EAS Workflows
 
 ## Rodando localmente
 
 ```bash
-npm ci --legacy-peer-deps   # também gera o motor (postinstall)
-npx expo start              # abra no Expo Go ou num emulador Android
+npm ci                      # na raiz do monorepo; também gera o motor (postinstall)
+npm run mobile              # abra no Expo Go ou num emulador Android
 ```
 
-Coach de IA (opcional): crie um `.env.local` com a sua chave do [Google AI Studio](https://aistudio.google.com):
+Coach de IA (opcional): crie um `apps/mobile/.env.local` com a sua chave do [Google AI Studio](https://aistudio.google.com):
 
 ```bash
 EXPO_PUBLIC_GEMINI_KEY=sua-chave
 ```
-
-Ou publique o servidor em [`server/`](server/README.md) e informe a URL e o token em **Ajustes → Configurar coach**.
 
 Verificações:
 

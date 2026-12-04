@@ -41,7 +41,7 @@ yarn-error.*
 /android
 
 # Gerado a partir do pacote stockfish
-src/engine/engineAssets.generated.ts
+apps/mobile/src/engine/engineAssets.generated.ts
 
 # APKs gerados localmente
 *.apk
