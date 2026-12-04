@@ -1,7 +1,14 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { DEFAULT_GEMINI_MODEL, geminiClient } from '../../server/src/gemini';
+import { SYSTEM_PROMPT, buildUserPrompt } from '../../server/src/prompt';
+import { parseFacts } from '../../server/src/validate';
 import type { MoveFacts, PositionFacts } from './facts';
 
-export type CoachConfig = { url: string; token: string };
+/**
+ * mode 'server' (padrão): fala com o servidor do coach (url + token).
+ * mode 'gemini': fala direto com o Google usando a chave que fica só neste aparelho.
+ */
+export type CoachConfig = { url: string; token: string; mode?: 'server' | 'gemini'; geminiKey?: string; geminiModel?: string };
 
 const KEY = 'xadrez.coach.config.v1';
 
@@ -20,7 +27,8 @@ export class CoachError extends Error {}
 
 export type FetchLike = (url: string, init: { method: string; headers: Record<string, string>; body?: string }) => Promise<{ ok: boolean; status: number; json(): Promise<any> }>;
 
-export const configured = (c: CoachConfig) => /^https?:\/\//.test(c.url) && c.token.length > 0;
+export const configured = (c: CoachConfig) =>
+  c.mode === 'gemini' ? (c.geminiKey ?? '').trim().length >= 20 : /^https?:\/\//.test(c.url) && c.token.length > 0;
 
 /** Normaliza "meu-app.vercel.app" ou "https://meu-app.vercel.app/" para a URL completa da função. */
 export function endpoint(url: string): string {
@@ -47,12 +55,55 @@ async function call(cfg: CoachConfig, method: 'GET' | 'POST', body: unknown, fet
   return data;
 }
 
-/** Testa URL + token sem gastar a API do Claude. */
+const GEMINI_MODELS_URL = 'https://generativelanguage.googleapis.com/v1beta/models?pageSize=1';
+
+function geminiError(status: number): CoachError {
+  if (status === 400 || status === 401 || status === 403) return new CoachError('Chave do Gemini inválida ou sem permissão. Confira em Configurar coach.');
+  if (status === 429) return new CoachError('Limite do plano gratuito do Gemini atingido. Espere um pouco e tente de novo.');
+  return new CoachError(`O Gemini respondeu com erro ${status}.`);
+}
+
+async function pingGemini(cfg: CoachConfig, fetchFn: FetchLike) {
+  if (!configured(cfg)) throw new CoachError('Cole a chave do Gemini em Configurar coach.');
+  let r;
+  try {
+    // Listar modelos não gasta cota de geração; serve só para validar a chave.
+    r = await fetchFn(GEMINI_MODELS_URL, { method: 'GET', headers: { 'x-goog-api-key': (cfg.geminiKey ?? '').trim() } });
+  } catch {
+    throw new CoachError('Sem conexão com o Gemini. Verifique a internet.');
+  }
+  if (!r.ok) throw geminiError(r.status);
+}
+
+async function askGemini(facts: MoveFacts | PositionFacts, cfg: CoachConfig, fetchFn: FetchLike): Promise<string> {
+  if (!configured(cfg)) throw new CoachError('Cole a chave do Gemini em Configurar coach.');
+  const parsed = parseFacts(facts);
+  if (!parsed.ok) throw new CoachError('Não consegui montar a pergunta para o coach.');
+  let res: any;
+  try {
+    res = await geminiClient((cfg.geminiKey ?? '').trim(), fetchFn as any).beta.messages.create({
+      model: cfg.geminiModel || DEFAULT_GEMINI_MODEL,
+      max_tokens: 2000, // inclui o raciocínio do modelo; a resposta em si é curta
+      system: SYSTEM_PROMPT,
+      messages: [{ role: 'user', content: buildUserPrompt(parsed.facts) }],
+    });
+  } catch (e: any) {
+    if (typeof e?.status === 'number') throw geminiError(e.status);
+    throw new CoachError('Sem conexão com o Gemini. Verifique a internet.');
+  }
+  const text = res.stop_reason === 'refusal' ? '' : (res.content as { text?: string }[]).map((b) => b.text ?? '').join('\n').trim();
+  if (!text) throw new CoachError('O coach não pôde responder a essa posição.');
+  return text;
+}
+
+/** Testa a conexão sem gastar cota de geração (servidor: GET; Gemini: lista de modelos). */
 export async function pingCoach(cfg: CoachConfig, fetchFn: FetchLike = fetch as unknown as FetchLike): Promise<void> {
+  if (cfg.mode === 'gemini') return pingGemini(cfg, fetchFn);
   await call(cfg, 'GET', undefined, fetchFn);
 }
 
 export async function askCoach(facts: MoveFacts | PositionFacts, cfg: CoachConfig, fetchFn: FetchLike = fetch as unknown as FetchLike): Promise<string> {
+  if (cfg.mode === 'gemini') return askGemini(facts, cfg, fetchFn);
   const data = await call(cfg, 'POST', facts, fetchFn);
   if (data.refused || !data.text) throw new CoachError('O coach não pôde responder a essa posição.');
   return String(data.text);

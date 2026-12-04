@@ -1,4 +1,7 @@
-import type { MessagesClient } from './coach';
+/** Só o que usamos do cliente de mensagens; igual ao tipo de coach.ts (compatível por estrutura). */
+export interface MessagesClient {
+  beta: { messages: { create(params: any): Promise<any> } };
+}
 
 export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
 

@@ -84,3 +84,42 @@ describe('nullMoveFen', () => {
     expect(nullMoveFen('4k3/8/8/8/8/8/4r3/4K3 w - - 0 1')).toBeNull();
   });
 });
+
+describe('modo Gemini (chave no aparelho)', () => {
+  const g = { mode: 'gemini' as const, url: '', token: '', geminiKey: 'CHAVE-DE-TESTE-1234567890' };
+  const facts = positionFacts('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', 'w', 'best', ['e2e4', 'e7e5'], { cp: 30 });
+  const gem = (text: string) => ({ candidates: [{ content: { parts: [{ text }] } }] });
+
+  test('pergunta direto ao Google, com a chave no cabeçalho e não na URL', async () => {
+    const calls: any[] = [];
+    const f = async (url: string, init: any) => { calls.push({ url, init }); return { ok: true, status: 200, json: async () => gem('Jogue e4 para ocupar o centro.') }; };
+    expect(await askCoach(facts, g, f as any)).toBe('Jogue e4 para ocupar o centro.');
+    expect(calls[0].url).toContain('generativelanguage.googleapis.com');
+    expect(calls[0].url).not.toContain('CHAVE');
+    expect(calls[0].init.headers['x-goog-api-key']).toBe(g.geminiKey);
+    expect(JSON.parse(calls[0].init.body).contents[0].parts[0].text).toContain('e4');
+  });
+  test('sem chave: erro claro, sem rede', async () => {
+    let called = false;
+    await expect(askCoach(facts, { ...g, geminiKey: '' }, (async () => { called = true; return {} as any; }) as any)).rejects.toThrow('chave do Gemini');
+    expect(called).toBe(false);
+  });
+  test.each([[403, 'inválida'], [400, 'inválida'], [429, 'Limite'], [500, 'erro 500']])('status %i vira mensagem amigável', async (status, trecho) => {
+    await expect(askCoach(facts, g, reply(status, {}) as any)).rejects.toThrow(trecho);
+  });
+  test('falha de rede e bloqueio de segurança', async () => {
+    await expect(askCoach(facts, g, (async () => { throw new Error('Network request failed'); }) as any)).rejects.toThrow('Sem conexão');
+    await expect(askCoach(facts, g, reply(200, { promptFeedback: { blockReason: 'SAFETY' } }) as any)).rejects.toThrow('não pôde responder');
+  });
+  test('ping lista modelos (sem gastar geração) e valida a chave', async () => {
+    const calls: any[] = [];
+    await pingCoach(g, (async (u: string, i: any) => { calls.push({ u, i }); return { ok: true, status: 200, json: async () => ({}) }; }) as any);
+    expect(calls[0].i.method).toBe('GET');
+    expect(calls[0].u).toContain('/models');
+    await expect(pingCoach(g, reply(403, {}) as any)).rejects.toThrow('inválida');
+  });
+  test('o modo servidor continua igual', async () => {
+    const f = async (url: string) => ({ ok: true, status: 200, json: async () => ({ text: url }) });
+    expect(await askCoach(facts, { ...cfg, mode: 'server' }, f as any)).toBe('https://meu.vercel.app/api/coach');
+  });
+});
