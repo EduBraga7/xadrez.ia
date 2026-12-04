@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Board } from '../components/Board';
+import type { Move } from 'chess.js';
+import { Board, PIECE_GLYPH } from '../components/Board';
 import { EvalBar } from '../components/EvalBar';
-import { Game, PromotionPiece, Square } from '../chess/game';
+import { Game, PieceSymbol, PromotionPiece, Square } from '../chess/game';
 import { useEngine } from '../engine/EngineProvider';
 import { LEVELS, levelSearch } from '../engine/levels';
 import { Score, parseUciMove } from '../engine/uci';
@@ -31,15 +32,38 @@ function statusText(g: Game): string {
   return `${g.turn === 'w' ? 'Brancas' : 'Pretas'} jogam${s.check ? ' — xeque!' : ''}`;
 }
 
+const VALUE: Record<PieceSymbol, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+const PIECE_LOST: Record<PieceSymbol, string> = { p: 'um peão seu', n: 'um cavalo seu', b: 'um bispo seu', r: 'uma torre sua', q: 'a sua dama', k: 'o seu rei' };
+
+/** Peças capturadas por cada lado até o lance `upTo` (contando a partir de 1), da maior para a menor. */
+function capturedUpTo(history: Move[], upTo: number): { w: PieceSymbol[]; b: PieceSymbol[]; lead: number } {
+  const out = { w: [] as PieceSymbol[], b: [] as PieceSymbol[] };
+  for (const m of history.slice(0, upTo)) if (m.captured) out[m.color].push(m.captured);
+  const sum = (a: PieceSymbol[]) => a.reduce((n, p) => n + VALUE[p], 0);
+  for (const k of ['w', 'b'] as const) out[k].sort((a, b) => VALUE[b] - VALUE[a]);
+  return { ...out, lead: sum(out.w) - sum(out.b) }; // >0: brancas na frente
+}
+
 const today = () => new Date().toISOString().slice(0, 10).replace(/-/g, '.');
 
-function PlayerBar({ name, sub, color, active }: { name: string; sub?: string; color: 'w' | 'b'; active: boolean }) {
+function PlayerBar({ name, sub, color, active, captured, lead }: {
+  name: string; sub?: string; color: 'w' | 'b'; active: boolean; captured: PieceSymbol[]; lead: number;
+}) {
+  // `captured` são peças do adversário (cor oposta) que este jogador já levou.
+  const capColor = color === 'w' ? 'b' : 'w';
   return (
     <View style={styles.player}>
       <View style={[styles.piece, color === 'w' ? styles.pieceW : styles.pieceB]} />
       <View style={{ flex: 1 }}>
         <Text style={styles.playerName}>{name}</Text>
-        {!!sub && <Text style={styles.playerSub}>{sub}</Text>}
+        {captured.length > 0 ? (
+          <View style={styles.capRow}>
+            <View style={styles.capChip}>
+              <Text style={[styles.capText, capColor === 'w' ? styles.capW : styles.capB]}>{captured.map((p) => PIECE_GLYPH[p]).join('')}</Text>
+            </View>
+            {lead > 0 && <Text style={styles.lead}>+{lead}</Text>}
+          </View>
+        ) : !!sub && <Text style={styles.playerSub}>{sub}</Text>}
       </View>
       {active && <View style={styles.turnDot} />}
     </View>
@@ -77,6 +101,8 @@ export function GameScreen({ config, onExit }: { config: GameConfig; onExit: () 
   const [coachBusy, setCoachBusy] = useState(false);
   const { width } = useWindowDimensions();
   const boardSize = Math.min(width, 520);
+  // null = jogo ao vivo; número = revendo a posição após esse lance (0 = início).
+  const [viewPly, setViewPly] = useState<number | null>(null);
   const historyRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
   // Identidade da partida salva (muda em "Novo").
@@ -89,7 +115,17 @@ export function GameScreen({ config, onExit }: { config: GameConfig; onExit: () 
   const targets = selected && humanTurn ? game.legalTargets(selected) : [];
   const last = game.lastMove;
   const fen = game.fen;
+  const hist = game.history;
+  const total = hist.length;
+  const viewing = viewPly !== null && viewPly < total;
+  const shownPly = viewing ? viewPly! : total;
+  // Posição mostrada: a atual ou a de um lance anterior (somente leitura).
+  const viewFen = viewing ? (shownPly === 0 ? hist[0].before : hist[shownPly - 1].after) : fen;
+  const viewGame = useMemo(() => (viewing ? new Game(viewFen) : game), [viewing, viewFen]); // eslint-disable-line react-hooks/exhaustive-deps
+  const shownLast = shownPly > 0 ? hist[shownPly - 1] : undefined;
   const opponentMoved = !!last && vsComputer && last.color !== playerColor;
+  const shownOpponentMoved = !!shownLast && vsComputer && shownLast.color !== playerColor;
+  const caps = capturedUpTo(hist, shownPly);
 
   // Salva a partida no celular a cada lance (e remove se voltou ao início).
   useEffect(() => {
@@ -149,7 +185,7 @@ export function GameScreen({ config, onExit }: { config: GameConfig; onExit: () 
   }
 
   function onPressSquare(sq: Square) {
-    if (over || !humanTurn) return;
+    if (viewing || over || !humanTurn) return;
     if (selected && targets.includes(sq)) {
       if (game.isPromotion(selected, sq)) setPending({ from: selected, to: sq });
       else { game.move(selected, sq); afterHumanMove(); }
@@ -166,6 +202,7 @@ export function GameScreen({ config, onExit }: { config: GameConfig; onExit: () 
   }
 
   function undo() {
+    setViewPly(null);
     invalidate();
     if (vsComputer) {
       // Volta até ser a vez do jogador de novo.
@@ -175,6 +212,7 @@ export function GameScreen({ config, onExit }: { config: GameConfig; onExit: () 
   }
 
   function newGame() {
+    setViewPly(null);
     invalidate();
     // A partida anterior continua salva; a nova ganha outro id.
     gameId.current = newGameId();
@@ -231,7 +269,7 @@ export function GameScreen({ config, onExit }: { config: GameConfig; onExit: () 
     : over
       ? statusText(game)
       : opponentMoved
-        ? `${level!.name} jogou ${last!.san}${game.status.kind === 'playing' && game.status.check ? ' — xeque!' : ''}`
+        ? `${level!.name} jogou ${last!.san}${last!.captured ? ` e capturou ${PIECE_LOST[last!.captured]}` : ''}${game.status.kind === 'playing' && game.status.check ? ' — xeque!' : ''}`
         : statusText(game);
 
   return (
@@ -244,24 +282,38 @@ export function GameScreen({ config, onExit }: { config: GameConfig; onExit: () 
 
       <ScrollView contentContainerStyle={{ alignItems: 'center', paddingBottom: insets.bottom + 24 }} showsVerticalScrollIndicator={false}>
         <View style={{ width: boardSize, paddingHorizontal: 12 }}>
-          <PlayerBar name={sideName(topColor)} sub={sideSub(topColor)} color={topColor} active={!over && game.turn === topColor} />
+          <PlayerBar name={sideName(topColor)} sub={sideSub(topColor)} color={topColor} active={!over && !viewing && game.turn === topColor} captured={caps[topColor]} lead={topColor === 'w' ? caps.lead : -caps.lead} />
         </View>
         {vsComputer && showEval && <EvalBar score={score} width={boardSize} />}
         <Board
-          board={game.board}
-          selected={selected}
-          targets={targets}
-          lastMove={last ? { from: last.from, to: last.to } : undefined}
-          lastMoveBy={opponentMoved ? 'opponent' : 'me'}
-          checkSquare={game.checkedKingSquare()}
-          hint={hint}
-          threats={threats}
+          board={viewGame.board}
+          selected={viewing ? null : selected}
+          targets={viewing ? [] : targets}
+          lastMove={shownLast ? { from: shownLast.from, to: shownLast.to } : undefined}
+          lastMoveBy={shownOpponentMoved ? 'opponent' : 'me'}
+          checkSquare={viewGame.checkedKingSquare()}
+          hint={viewing ? null : hint}
+          threats={viewing ? [] : threats}
           flipped={flipped}
           onPressSquare={onPressSquare}
         />
         <View style={{ width: boardSize, paddingHorizontal: 12 }}>
-          <PlayerBar name={sideName(bottomColor)} sub={sideSub(bottomColor)} color={bottomColor} active={!over && game.turn === bottomColor} />
+          <PlayerBar name={sideName(bottomColor)} sub={sideSub(bottomColor)} color={bottomColor} active={!over && !viewing && game.turn === bottomColor} captured={caps[bottomColor]} lead={bottomColor === 'w' ? caps.lead : -caps.lead} />
         </View>
+
+        <View style={[styles.nav, { width: boardSize }]}>
+          <Pressable disabled={shownPly === 0} onPress={() => setViewPly(0)} style={[styles.navBtn, shownPly === 0 && styles.navOff]}><Text style={styles.navText}>⏮</Text></Pressable>
+          <Pressable disabled={shownPly === 0} onPress={() => setViewPly(Math.max(0, shownPly - 1))} style={[styles.navBtn, styles.navWide, shownPly === 0 && styles.navOff]}><Text style={styles.navText}>◀  Lance anterior</Text></Pressable>
+          <Pressable disabled={!viewing} onPress={() => setViewPly(shownPly + 1 >= total ? null : shownPly + 1)} style={[styles.navBtn, !viewing && styles.navOff]}><Text style={styles.navText}>▶</Text></Pressable>
+          <Pressable disabled={!viewing} onPress={() => setViewPly(null)} style={[styles.navBtn, !viewing && styles.navOff]}><Text style={styles.navText}>⏭</Text></Pressable>
+        </View>
+        {viewing && (
+          <Pressable onPress={() => setViewPly(null)} style={styles.banner}>
+            <Text style={styles.bannerText}>
+              Revendo {shownPly === 0 ? 'o início da partida' : `o lance ${shownPly}: ${shownLast!.san}${shownLast!.captured ? ' (capturou ' + PIECE_GLYPH[shownLast!.captured] + ')' : ''}`} · toque para voltar ao jogo
+            </Text>
+          </Pressable>
+        )}
 
         <View style={[styles.status, opponentMoved && !over && styles.statusOpp, over && styles.statusEnd]}>
           <Text style={styles.statusText}>{statusMsg}</Text>
@@ -287,7 +339,16 @@ export function GameScreen({ config, onExit }: { config: GameConfig; onExit: () 
 
         <View style={[styles.history, { width: boardSize }]}>
           <ScrollView ref={historyRef} horizontal showsHorizontalScrollIndicator={false} onContentSizeChange={() => historyRef.current?.scrollToEnd({ animated: true })} contentContainerStyle={{ gap: 8, paddingHorizontal: 12 }}>
-            {pairs.length === 0 ? <Text style={styles.historyEmpty}>Faça o primeiro lance.</Text> : pairs.map((p, i) => <Text key={i} style={styles.historyItem}>{p}</Text>)}
+            {total === 0 ? <Text style={styles.historyEmpty}>Faça o primeiro lance.</Text> : pairs.map((_, i) => (
+              <View key={i} style={styles.pairBox}>
+                <Text style={styles.pairNum}>{i + 1}.</Text>
+                {[2 * i, 2 * i + 1].filter((k) => k < total).map((k) => (
+                  <Pressable key={k} onPress={() => setViewPly(k + 1 >= total ? null : k + 1)} style={[styles.ply, shownPly === k + 1 && styles.plyOn]}>
+                    <Text style={[styles.plyText, shownPly === k + 1 && { color: C.text }]}>{sans[k]}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            ))}
           </ScrollView>
         </View>
       </ScrollView>
@@ -326,6 +387,24 @@ const styles = StyleSheet.create({
   pill: { paddingVertical: 6, paddingHorizontal: 12, borderRadius: 999, backgroundColor: C.card, borderWidth: 1, borderColor: C.line },
   pillOn: { borderColor: C.green },
   pillText: { color: C.muted, fontSize: 12, fontWeight: '600' },
+  capRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 },
+  capChip: { backgroundColor: '#b9b5ad', borderRadius: 6, paddingHorizontal: 6 },
+  capText: { fontSize: 16, lineHeight: 22, letterSpacing: 1 },
+  capW: { color: '#fff', textShadowColor: '#000', textShadowRadius: 2, textShadowOffset: { width: 0, height: 0 } },
+  capB: { color: '#1b1b1b' },
+  lead: { color: C.green, fontWeight: '800', fontSize: 13 },
+  nav: { flexDirection: 'row', gap: 6, marginTop: 8, paddingHorizontal: 12 },
+  navBtn: { backgroundColor: C.card, borderRadius: R.md, paddingVertical: 10, paddingHorizontal: 14, alignItems: 'center', borderWidth: 1, borderColor: C.line },
+  navWide: { flex: 1 },
+  navOff: { opacity: 0.35 },
+  navText: { color: C.text, fontWeight: '700', fontSize: 14 },
+  banner: { marginTop: 8, backgroundColor: '#3a3320', borderRadius: R.md, paddingVertical: 8, paddingHorizontal: 14, marginHorizontal: 12 },
+  bannerText: { color: C.amber, fontWeight: '600', fontSize: 13, textAlign: 'center' },
+  pairBox: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  pairNum: { color: C.muted, fontSize: 13 },
+  ply: { backgroundColor: C.card, paddingVertical: 4, paddingHorizontal: 9, borderRadius: R.sm },
+  plyOn: { backgroundColor: C.greenDark },
+  plyText: { color: C.muted, fontSize: 14 },
   history: { marginTop: 12 },
   historyItem: { color: C.muted, fontSize: 14, backgroundColor: C.card, paddingVertical: 4, paddingHorizontal: 10, borderRadius: R.sm, overflow: 'hidden' },
   historyEmpty: { color: C.muted, fontSize: 14 },

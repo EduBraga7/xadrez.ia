@@ -1,20 +1,28 @@
-import type { Lesson } from './types';
+import type { Lesson, Module } from './types';
+import { FUNDAMENTOS_EXTRA } from './fundamentos';
+import { ABERTURAS_EXTRA } from './aberturas';
+import { TATICAS_EXTRA } from './taticas';
+import { FINAIS } from './finais';
+import { ESTRATEGIA } from './estrategia';
+import { PRATICA } from './pratica';
 
 // Todas as posições e respostas são verificadas por src/lessons/lessons.test.ts
 // (lances legais, mates conferidos e, quando marcado, melhor lance do Stockfish).
 
-export const LESSONS: Lesson[] = [
+export const BASE_LESSONS: Lesson[] = [
   {
     id: 'tabuleiro',
-    title: '1. O tabuleiro e as peças',
+    title: 'O tabuleiro e as peças',
     summary: 'Casas, colunas, fileiras e como as peças começam.',
     steps: [
       {
         text: 'O tabuleiro tem 64 casas, 8 colunas (de a até h) e 8 fileiras (de 1 até 8). Cada casa tem um nome: a coluna e a fileira, como "e4" (destacada). Uma dica: a casa do canto inferior direito de cada jogador é sempre clara.',
+        after: [],
         highlight: ['e4'],
       },
       {
         text: 'Cada jogador começa com 16 peças: 1 rei, 1 dama, 2 torres, 2 bispos, 2 cavalos e 8 peões. As brancas sempre jogam primeiro. A dama fica na sua própria cor: dama branca em casa clara (d1), dama preta em casa escura (d8).',
+        after: [],
       },
       {
         text: 'Exercício: mova o peão do rei duas casas, de e2 para e4.',
@@ -28,7 +36,7 @@ export const LESSONS: Lesson[] = [
   },
   {
     id: 'movimentos',
-    title: '2. Como as peças se movem',
+    title: 'Como as peças se movem',
     summary: 'Torre, bispo, dama, cavalo, rei, peão e lances especiais.',
     steps: [
       {
@@ -80,7 +88,7 @@ export const LESSONS: Lesson[] = [
   },
   {
     id: 'valor',
-    title: '3. Valor das peças',
+    title: 'Valor das peças',
     summary: 'Quanto vale cada peça e como não perder material.',
     steps: [
       {
@@ -103,7 +111,7 @@ export const LESSONS: Lesson[] = [
   },
   {
     id: 'xeque',
-    title: '4. Xeque, mate e afogamento',
+    title: 'Xeque, mate e afogamento',
     summary: 'Como sair de um xeque, dar mate e evitar o empate por afogamento.',
     steps: [
       {
@@ -125,7 +133,7 @@ export const LESSONS: Lesson[] = [
   },
   {
     id: 'mates',
-    title: '5. Mates básicos',
+    title: 'Mates básicos',
     summary: 'Dama + rei e as duas torres: a técnica que você usará sempre.',
     steps: [
       {
@@ -145,7 +153,7 @@ export const LESSONS: Lesson[] = [
   },
   {
     id: 'abertura',
-    title: '6. Princípios de abertura',
+    title: 'Princípios de abertura',
     summary: 'Centro, desenvolvimento e roque: o básico dos primeiros lances.',
     steps: [
       {
@@ -169,7 +177,7 @@ export const LESSONS: Lesson[] = [
   },
   {
     id: 'taticas',
-    title: '7. Táticas básicas',
+    title: 'Táticas básicas',
     summary: 'Garfo, cravada, espeto e ataque descoberto.',
     steps: [
       {
@@ -198,3 +206,19 @@ export const LESSONS: Lesson[] = [
     ],
   },
 ];
+
+const base = (...ids: string[]): Lesson[] => ids.map((id) => BASE_LESSONS.find((l) => l.id === id)!);
+
+export const MODULES: Module[] = [
+  { id: 'fundamentos', title: 'Fundamentos', emoji: '♟️', summary: 'Tabuleiro, peças, valores, xeque, mate, notação e empates.',
+    lessons: [...base('tabuleiro', 'movimentos', 'valor', 'xeque', 'mates'), ...FUNDAMENTOS_EXTRA] },
+  { id: 'aberturas', title: 'Aberturas', emoji: '🚪', summary: 'Princípios, aberturas clássicas e armadilhas.',
+    lessons: [...base('abertura'), ...ABERTURAS_EXTRA] },
+  { id: 'taticas', title: 'Táticas', emoji: '⚔️', summary: 'Garfos, cravadas, xeques duplos, mates clássicos.',
+    lessons: [...base('taticas'), ...TATICAS_EXTRA] },
+  { id: 'finais', title: 'Finais', emoji: '🏁', summary: 'Rei ativo, oposição, finais de torre e como converter.', lessons: FINAIS },
+  { id: 'estrategia', title: 'Estratégia', emoji: '🧭', summary: 'Centro, estrutura de peões, peças ativas, segurança e planos.', lessons: ESTRATEGIA },
+  { id: 'pratica', title: 'Na prática', emoji: '🎓', summary: 'Checklist, erros comuns, rotina de estudo e prova final.', lessons: PRATICA },
+];
+
+export const LESSONS: Lesson[] = MODULES.flatMap((m) => m.lessons);

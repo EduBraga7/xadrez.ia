@@ -4,7 +4,7 @@ import type { Color, PieceSymbol, Square } from '../chess/game';
 
 type Cell = { square: Square; type: PieceSymbol; color: Color } | null;
 
-const GLYPH: Record<PieceSymbol, string> = {
+export const PIECE_GLYPH: Record<PieceSymbol, string> = {
   k: '♚︎', q: '♛︎', r: '♜︎',
   b: '♝︎', n: '♞︎', p: '♟︎',
 };
@@ -21,6 +21,8 @@ type Props = {
   /** 'opponent' = lance do adversário: destaque âmbar e seta. */
   lastMoveBy?: 'me' | 'opponent';
   checkSquare: Square | null;
+  /** Setas extras (ex.: demonstrações de lições). */
+  arrows?: { from: Square; to: Square; color?: string }[];
   /** Lance sugerido (dica). */
   hint?: { from: Square; to: Square } | null;
   /** Casas de peças ameaçadas. */
@@ -29,7 +31,7 @@ type Props = {
   onPressSquare: (sq: Square) => void;
 };
 
-export function Board({ board, selected, targets, lastMove, lastMoveBy, checkSquare, hint, threats, flipped, onPressSquare }: Props) {
+export function Board({ board, selected, targets, lastMove, lastMoveBy, checkSquare, arrows, hint, threats, flipped, onPressSquare }: Props) {
   const { width } = useWindowDimensions();
   const size = Math.min(width, 520);
   const cell = size / 8;
@@ -72,7 +74,7 @@ export function Board({ board, selected, targets, lastMove, lastMoveBy, checkSqu
                       piece.color === 'w' ? styles.white : styles.black,
                     ]}
                   >
-                    {GLYPH[piece.type]}
+                    {PIECE_GLYPH[piece.type]}
                   </Text>
                 )}
                 {isTarget && (
@@ -89,12 +91,13 @@ export function Board({ board, selected, targets, lastMove, lastMoveBy, checkSqu
         </View>
       ))}
       {lastMove && lastMoveBy === 'opponent' && <Arrow from={center(lastMove.from)} to={center(lastMove.to)} cell={cell} />}
+      {arrows?.map((a, i) => <Arrow key={`${a.from}${a.to}${i}`} from={center(a.from)} to={center(a.to)} cell={cell} color={a.color} />)}
     </View>
   );
 }
 
 /** Seta feita só com Views (sem biblioteca de SVG): uma barra girada + bolinha no destino. */
-function Arrow({ from, to, cell }: { from: { x: number; y: number }; to: { x: number; y: number }; cell: number }) {
+function Arrow({ from, to, cell, color = ARROW }: { from: { x: number; y: number }; to: { x: number; y: number }; cell: number; color?: string }) {
   const dx = to.x - from.x, dy = to.y - from.y;
   const len = Math.hypot(dx, dy);
   if (len < 1) return null;
@@ -104,10 +107,10 @@ function Arrow({ from, to, cell }: { from: { x: number; y: number }; to: { x: nu
       <View
         style={{
           position: 'absolute', left: from.x, top: from.y - h / 2, width: len - dot * 0.3, height: h,
-          borderRadius: h, backgroundColor: ARROW, transformOrigin: 'left center', transform: [{ rotate: `${Math.atan2(dy, dx)}rad` }],
+          borderRadius: h, backgroundColor: color, transformOrigin: 'left center', transform: [{ rotate: `${Math.atan2(dy, dx)}rad` }],
         }}
       />
-      <View style={{ position: 'absolute', left: to.x - dot / 2, top: to.y - dot / 2, width: dot, height: dot, borderRadius: dot, backgroundColor: ARROW }} />
+      <View style={{ position: 'absolute', left: to.x - dot / 2, top: to.y - dot / 2, width: dot, height: dot, borderRadius: dot, backgroundColor: color }} />
     </View>
   );
 }
