@@ -2,10 +2,12 @@ import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { LESSONS, MODULES } from '../lessons/lessons';
 import { useProgress } from '../progress/ProgressProvider';
-import { Btn, Card } from '../ui';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Btn, Card, ScreenHeader } from '../ui';
 import { C, R } from '../theme';
 
 export function LessonsScreen({ onOpen, onBack }: { onOpen: (id: string) => void; onBack: () => void }) {
+  const insets = useSafeAreaInsets();
   const { progress } = useProgress();
   const doneSet = new Set(progress.lessonsDone);
   const done = LESSONS.filter((l) => doneSet.has(l.id)).length;
@@ -14,11 +16,8 @@ export function LessonsScreen({ onOpen, onBack }: { onOpen: (id: string) => void
   const finished = done === LESSONS.length;
 
   return (
-    <ScrollView contentContainerStyle={styles.c}>
-      <View style={styles.header}>
-        <Btn label="‹ Menu" tone="gray" onPress={onBack} />
-        <Text style={styles.title}>Curso de xadrez</Text>
-      </View>
+    <ScrollView style={{ backgroundColor: C.bg }} contentContainerStyle={[styles.c, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 24 }]}>
+      <ScreenHeader title="Curso de xadrez" onBack={onBack} />
 
       <Card>
         <Text style={styles.big}>{done} de {LESSONS.length} lições</Text>
@@ -58,7 +57,7 @@ export function LessonsScreen({ onOpen, onBack }: { onOpen: (id: string) => void
 }
 
 const styles = StyleSheet.create({
-  c: { padding: 16, paddingTop: 44, gap: 16 },
+  c: { padding: 16, gap: 16 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   title: { color: C.text, fontSize: 22, fontWeight: '800' },
   big: { color: C.text, fontSize: 20, fontWeight: '800' },

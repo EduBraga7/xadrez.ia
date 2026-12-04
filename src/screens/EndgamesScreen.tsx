@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ENDGAMES, Endgame, GROUP_LABEL } from '../endgames/positions';
 import { LEVELS } from '../engine/levels';
 import { useEngine } from '../engine/EngineProvider';
-import { Card } from '../ui';
+import { Card, ScreenHeader } from '../ui';
 import { C, R } from '../theme';
 
 const GROUPS = ['basico', 'peoes', 'torres'] as const;
@@ -16,10 +16,7 @@ export function EndgamesScreen({ onBack, onStart }: { onBack: () => void; onStar
   const ready = engine.status === 'ready';
   return (
     <ScrollView style={{ backgroundColor: C.bg }} contentContainerStyle={[styles.c, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 24 }]}>
-      <View style={styles.header}>
-        <Pressable onPress={onBack} style={styles.back} hitSlop={8}><Text style={styles.backText}>‹</Text></Pressable>
-        <Text style={styles.title}>Treino de finais</Text>
-      </View>
+      <ScreenHeader title="Treino de finais" onBack={onBack} />
       <Text style={styles.muted}>Você começa numa posição ganha. O desafio é converter contra o computador, sem afogar e sem deixar a vitória escapar.</Text>
       {!ready && <Text style={styles.muted}>Carregando o motor…</Text>}
       {GROUPS.map((g) => (

@@ -5,7 +5,7 @@ import { describeBackup, parseBackup } from '../backup/backup';
 import { exportBackup, restoreBackup } from '../backup/storage';
 import { useSettings } from '../settings/SettingsProvider';
 import { BOARD_THEMES, ThemeId } from '../settings/settings';
-import { Btn, Card } from '../ui';
+import { Btn, Card, ScreenHeader } from '../ui';
 import { C, R } from '../theme';
 
 export function PrefsScreen({ onBack, onOpenCoach }: { onBack: () => void; onOpenCoach: () => void }) {
@@ -44,10 +44,7 @@ export function PrefsScreen({ onBack, onOpenCoach }: { onBack: () => void; onOpe
 
   return (
     <ScrollView style={{ backgroundColor: C.bg }} contentContainerStyle={[styles.c, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 24 }]} keyboardShouldPersistTaps="handled">
-      <View style={styles.header}>
-        <Pressable onPress={onBack} style={styles.back} hitSlop={8}><Text style={styles.backText}>‹</Text></Pressable>
-        <Text style={styles.title}>Ajustes</Text>
-      </View>
+      <ScreenHeader title="Ajustes" onBack={onBack} />
 
       <Card>
         <Text style={styles.h}>Aparência do tabuleiro</Text>

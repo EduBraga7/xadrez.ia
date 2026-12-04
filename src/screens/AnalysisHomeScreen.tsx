@@ -5,7 +5,7 @@ import { fetchRecentGames } from '../analysis/chesscom';
 import { GameInfo, parseGames } from '../analysis/pgn';
 import { OUTCOME_LABEL, outcome } from '../analysis/saved';
 import { addGames, clearGames, loadGames, loadUser, removeGame, saveUser } from '../analysis/storage';
-import { Btn } from '../ui';
+import { Btn, ScreenHeader } from '../ui';
 import { C, R } from '../theme';
 
 const OUT_COLOR = { win: C.green, loss: C.red, draw: C.muted, open: C.amber, unknown: C.muted } as const;
@@ -69,10 +69,7 @@ export function AnalysisHomeScreen({ onOpen, onBack }: { onOpen: (id: string) =>
 
   return (
     <ScrollView style={{ backgroundColor: C.bg }} contentContainerStyle={[styles.c, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 24 }]} keyboardShouldPersistTaps="handled">
-      <View style={styles.header}>
-        <Pressable onPress={onBack} style={styles.back} hitSlop={8}><Text style={styles.backText}>‹</Text></Pressable>
-        <Text style={styles.title}>Minhas partidas</Text>
-      </View>
+      <ScreenHeader title="Minhas partidas" onBack={onBack} />
 
       <View style={styles.listHead}>
         <Text style={styles.section}>Salvas no celular ({games.length})</Text>

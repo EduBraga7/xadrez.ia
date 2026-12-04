@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View, Pressable } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Btn, Card } from '../ui';
-import { C, R } from '../theme';
+import { Btn, Card, LogoTile } from '../ui';
+import { C, R, T } from '../theme';
 import { LEVELS } from '../engine/levels';
 import { useEngine } from '../engine/EngineProvider';
 import type { Color } from '../chess/game';
@@ -17,7 +17,7 @@ export type GameConfig =
   /** `startFen`/`title`: partida de treino (ex.: finais) a partir de uma posição. */
   | { mode: 'computer'; levelId: number; playerColor: Color; startFen?: string; title?: string; /** Controle de tempo (ids em chess/clock.ts). */ timeId?: string };
 
-export type Route = 'lessons' | 'analysis' | 'settings' | 'mistakes' | 'prefs' | 'endgames' | 'openings' | { puzzles: string };
+export type Route = { lesson: string } | 'lessons' | 'analysis' | 'settings' | 'mistakes' | 'prefs' | 'endgames' | 'openings' | { puzzles: string };
 
 function Stat({ icon, value, label }: { icon: string; value: string | number; label: string }) {
   return (
@@ -44,6 +44,7 @@ export function MenuScreen({ onStart, onOpen }: { onStart: (c: GameConfig) => vo
   const today = dayKey();
   const st = stats(progress);
   const goal = dailyGoalStatus(progress, today);
+  const nextLesson = LESSONS.find((l) => !progress.lessonsDone.includes(l.id));
   const [levelId, setLevelId] = useState(2);
   const [color, setColor] = useState<Color>('w');
   const [timeId, setTimeId] = useState('none');
@@ -51,13 +52,28 @@ export function MenuScreen({ onStart, onOpen }: { onStart: (c: GameConfig) => vo
 
   return (
     <ScrollView style={{ backgroundColor: C.bg }} contentContainerStyle={[styles.container, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 24 }]}>
-      <Text style={styles.title}>♞ Xadrez IA</Text>
+      <View style={styles.brand}>
+        <LogoTile size={60} />
+        <View style={{ flex: 1 }}>
+          <Text style={styles.title}>Xadrez IA</Text>
+          <Text style={styles.tagline}>Aprenda xadrez jogando</Text>
+        </View>
+      </View>
 
       <View style={styles.stats}>
         <Stat icon="🔥" value={currentStreak(progress, today)} label="dias seguidos" />
         <Stat icon="📘" value={`${progress.lessonsDone.length}/${LESSONS.length}`} label="lições" />
         <Stat icon="🧩" value={st.solved} label="puzzles" />
       </View>
+
+      {nextLesson && (
+        <Card>
+          <Text style={styles.nextLabel}>{progress.lessonsDone.length === 0 ? 'COMECE POR AQUI' : 'CONTINUE DE ONDE PAROU'}</Text>
+          <Text style={styles.cardTitle}>{nextLesson.title}</Text>
+          <Text style={styles.cardSub}>{nextLesson.summary}</Text>
+          <Btn label={progress.lessonsDone.length === 0 ? 'Começar o curso' : 'Continuar lição'} onPress={() => onOpen({ lesson: nextLesson.id })} />
+        </Card>
+      )}
 
       <Card>
         <View style={styles.row}>
@@ -137,7 +153,10 @@ export function MenuScreen({ onStart, onOpen }: { onStart: (c: GameConfig) => vo
 
 const styles = StyleSheet.create({
   container: { padding: 16, gap: 14, alignItems: 'stretch' },
-  title: { color: C.text, fontSize: 28, fontWeight: '800', textAlign: 'center' },
+  brand: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 4 },
+  title: { ...T.display, color: C.text },
+  tagline: { color: C.muted, fontSize: 14, marginTop: 2 },
+  nextLabel: { color: C.green, fontSize: 12, fontWeight: '800', letterSpacing: 0.8 },
   stats: { flexDirection: 'row', gap: 8 },
   stat: { flex: 1, backgroundColor: C.card, borderRadius: R.md, paddingVertical: 10, alignItems: 'center' },
   statValue: { color: C.text, fontWeight: '800', fontSize: 16 },

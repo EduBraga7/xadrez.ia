@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CoachConfig, CoachError, configured, loadConfig, pingCoach, saveConfig } from '../coach/client';
-import { Btn } from '../ui';
+import { Btn, ScreenHeader } from '../ui';
 import { C, R } from '../theme';
 
 export function CoachSettingsScreen({ onBack }: { onBack: () => void }) {
@@ -41,10 +41,7 @@ export function CoachSettingsScreen({ onBack }: { onBack: () => void }) {
 
   return (
     <ScrollView style={{ backgroundColor: C.bg }} contentContainerStyle={[styles.c, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 24 }]} keyboardShouldPersistTaps="handled">
-      <View style={styles.header}>
-        <Pressable onPress={onBack} style={styles.back} hitSlop={8}><Text style={styles.backText}>‹</Text></Pressable>
-        <Text style={styles.title}>Configurar coach</Text>
-      </View>
+      <ScreenHeader title="Configurar coach" onBack={onBack} />
 
       <View style={styles.seg}>
         {([['gemini', 'Chave do Gemini'], ['server', 'Meu servidor']] as const).map(([m, label]) => (

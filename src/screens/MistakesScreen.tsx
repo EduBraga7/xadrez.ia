@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View, Pressable } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { GameReview } from '../analysis/analyze';
 import { MistakeItem, TAG_ADVICE, collectMistakes, summarize, toPuzzle, userColor } from '../analysis/mistakes';
@@ -7,7 +7,7 @@ import type { GameInfo } from '../analysis/pgn';
 import { loadGames, loadReview, loadUser } from '../analysis/storage';
 import { LESSONS } from '../lessons/lessons';
 import { PuzzleScreen } from './PuzzleScreen';
-import { Btn, Card } from '../ui';
+import { Btn, Card, ScreenHeader } from '../ui';
 import { C, R } from '../theme';
 
 /** "Meus erros": junta os erros de todas as partidas analisadas, mostra os padrões e vira treino. */
@@ -35,10 +35,7 @@ export function MistakesScreen({ onBack, onOpenLesson, onOpenAnalysis }: { onBac
 
   return (
     <ScrollView style={{ backgroundColor: C.bg }} contentContainerStyle={[styles.c, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 24 }]}>
-      <View style={styles.header}>
-        <Pressable onPress={onBack} style={styles.back} hitSlop={8}><Text style={styles.backText}>‹</Text></Pressable>
-        <Text style={styles.title}>Meus erros</Text>
-      </View>
+      <ScreenHeader title="Meus erros" onBack={onBack} />
 
       {!state && <Text style={styles.muted}>Carregando…</Text>}
 

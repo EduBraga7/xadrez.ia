@@ -10,7 +10,7 @@ import { OPENINGS, Opening } from '../openings/repertoire';
 import { OpeningStats, isMastered, lineToUci, nextMoves, pickReply, recordRun } from '../openings/trainer';
 import { useSettings } from '../settings/SettingsProvider';
 import { useBoardInput } from '../useBoardInput';
-import { Btn, Card } from '../ui';
+import { Btn, Card, ScreenHeader } from '../ui';
 import { C, R } from '../theme';
 
 const KEY = 'xadrez.openings.v1';
@@ -48,10 +48,7 @@ function List({ stats, onPick, onBack }: { stats: OpeningStats; onPick: (o: Open
   const insets = useSafeAreaInsets();
   return (
     <ScrollView style={{ backgroundColor: C.bg }} contentContainerStyle={[styles.c, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 24 }]}>
-      <View style={styles.header}>
-        <Pressable onPress={onBack} style={styles.back} hitSlop={8}><Text style={styles.backText}>‹</Text></Pressable>
-        <Text style={styles.title}>Treino de aberturas</Text>
-      </View>
+      <ScreenHeader title="Treino de aberturas" onBack={onBack} />
       <Text style={styles.muted}>Você joga o seu lado e o computador responde com a teoria. Errou? O app mostra o lance certo e você tenta de novo. Duas execuções sem erros = dominada ✅.</Text>
       {(['w', 'b'] as const).map((side) => (
         <View key={side} style={{ gap: 8 }}>
