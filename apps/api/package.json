@@ -12,7 +12,8 @@
     "@better-auth/expo": "1.7.29",
     "better-auth": "1.7.29",
     "kysely": "*",
-    "pg": "^8"
+    "pg": "^8",
+    "chess.js": "^1.4.0"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

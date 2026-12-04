@@ -7,7 +7,10 @@ const config: NextConfig = {
   reactStrictMode: true,
   async rewrites() {
     return {
-      beforeFiles: [{ source: '/api/auth/:path*', destination: `${AUTH_API}/api/auth/:path*` }],
+      beforeFiles: [
+        { source: '/api/auth/:path*', destination: `${AUTH_API}/api/auth/:path*` },
+        { source: '/api/coach', destination: `${AUTH_API}/api/coach` },
+      ],
       afterFiles: [],
       // O jogo (Expo web, saída "single") é um SPA: rotas que não são arquivos caem no index.html.
       fallback: [

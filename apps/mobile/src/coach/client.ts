@@ -5,41 +5,44 @@ import { parseFacts } from './core/validate';
 import type { GameSummaryFacts, MoveFacts, PositionFacts } from './facts';
 
 /**
- * O coach fala direto com o Google (Gemini) usando a chave deste aparelho.
- * mode 'server' é legado (servidor próprio, já desativado); a tela não oferece mais.
+ * Padrão ('server'): o coach passa pela nossa API, que guarda a chave do Gemini na Vercel e
+ * só responde a quem está logado. Opcional ('gemini'): a pessoa usa a própria chave, direto com o Google.
  */
 export type CoachConfig = { url: string; token: string; mode?: 'server' | 'gemini'; geminiKey?: string; geminiModel?: string };
 
 const KEY = 'xadrez.coach.config.v1';
 
-/** Valores de build (EXPO_PUBLIC_*) servem de padrão; a tela de configuração sobrescreve. */
+/** Com chave própria salva, usa o Gemini direto; senão, o coach do servidor (precisa de conta). */
 export async function loadConfig(): Promise<CoachConfig> {
-  // Chave do Gemini embutida no build (arquivo .env.local, fora do git): o coach funciona sem configurar nada.
-  const builtInKey = (process.env.EXPO_PUBLIC_GEMINI_KEY ?? '').trim();
-  const base: CoachConfig = {
-    url: process.env.EXPO_PUBLIC_COACH_URL ?? '',
-    token: process.env.EXPO_PUBLIC_COACH_TOKEN ?? '',
-    ...(builtInKey ? { mode: 'gemini' as const, geminiKey: builtInKey } : {}),
-  };
+  const { API_URL } = await import('../auth/client');
   let saved: Partial<CoachConfig> = {};
   try {
     const raw = await AsyncStorage.getItem(KEY);
     if (raw) saved = JSON.parse(raw);
   } catch { /* usa o padrão */ }
-  const cfg: CoachConfig = { ...base, ...saved, mode: 'gemini' };
-  // Uma chave vazia salva na tela de ajustes não apaga a embutida.
-  if (!(cfg.geminiKey ?? '').trim() && builtInKey) cfg.geminiKey = builtInKey;
-  return cfg;
+  const geminiKey = (saved.geminiKey ?? '').trim();
+  return geminiKey
+    ? { url: '', token: '', mode: 'gemini', geminiKey, geminiModel: saved.geminiModel }
+    : { url: API_URL, token: '', mode: 'server' };
 }
 
 export const saveConfig = (c: CoachConfig) => AsyncStorage.setItem(KEY, JSON.stringify(c)).catch(() => {});
 
 export class CoachError extends Error {}
 
-export type FetchLike = (url: string, init: { method: string; headers: Record<string, string>; body?: string }) => Promise<{ ok: boolean; status: number; json(): Promise<any> }>;
+/** Cookie da sessão (no celular ele fica no SecureStore; na web o navegador envia sozinho). */
+async function sessionHeaders(): Promise<Record<string, string>> {
+  try {
+    const { authClient } = await import('../auth/client');
+    const cookie = (authClient as any).getCookie?.();
+    return cookie ? { cookie } : {};
+  } catch { return {}; }
+}
+
+export type FetchLike = (url: string, init: { method: string; headers: Record<string, string>; body?: string; credentials?: 'include' }) => Promise<{ ok: boolean; status: number; json(): Promise<any> }>;
 
 export const configured = (c: CoachConfig) =>
-  c.mode === 'gemini' ? (c.geminiKey ?? '').trim().length >= 20 : /^https?:\/\//.test(c.url) && c.token.length > 0;
+  c.mode === 'gemini' ? (c.geminiKey ?? '').trim().length >= 20 : /^https?:\/\//.test(c.url);
 
 /** Normaliza "meu-app.vercel.app" ou "https://meu-app.vercel.app/" para a URL completa da função. */
 export function endpoint(url: string): string {
@@ -49,18 +52,22 @@ export function endpoint(url: string): string {
 
 async function call(cfg: CoachConfig, method: 'GET' | 'POST', body: unknown, fetchFn: FetchLike) {
   if (!configured(cfg)) throw new CoachError('O coach ainda não está configurado. Abra Configurar coach no menu.');
+  const headers: Record<string, string> = { 'content-type': 'application/json' };
+  if (cfg.token) headers['x-coach-token'] = cfg.token;
+  if (!cfg.token) Object.assign(headers, await sessionHeaders());
   let r;
   try {
     r = await fetchFn(endpoint(cfg.url), {
       method,
-      headers: { 'content-type': 'application/json', 'x-coach-token': cfg.token },
+      headers,
+      credentials: 'include',
       body: method === 'POST' ? JSON.stringify(body) : undefined,
     });
   } catch {
     throw new CoachError('Sem conexão com o coach. Verifique a internet.');
   }
   const data = await r.json().catch(() => ({}));
-  if (r.status === 401) throw new CoachError('Token do coach incorreto. Confira em Configurar coach.');
+  if (r.status === 401) throw new CoachError(cfg.token ? 'Token do coach incorreto.' : 'Entre na sua conta (Ajustes → Conta) para usar o coach.');
   if (r.status === 429) throw new CoachError('Muitas perguntas seguidas. Espere um minuto.');
   if (!r.ok) throw new CoachError(data?.error ?? `O coach respondeu com erro ${r.status}.`);
   return data;

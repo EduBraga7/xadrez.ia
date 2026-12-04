@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { CoachConfig, CoachError, configured, loadConfig, pingCoach, saveConfig } from '../coach/client';
+import { CoachConfig, CoachError, loadConfig, pingCoach, saveConfig } from '../coach/client';
 import { Btn, ScreenHeader } from '../ui';
 import { C, R } from '../theme';
 
@@ -12,24 +12,28 @@ export function CoachSettingsScreen({ onBack }: { onBack: () => void }) {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    loadConfig().then((c) => {
-      setGeminiKey(c.geminiKey ?? '');
-    });
+    loadConfig().then((c) => setGeminiKey(c.mode === 'gemini' ? c.geminiKey ?? '' : ''));
   }, []);
 
   const current = (): CoachConfig => ({ mode: 'gemini', url: '', token: '', geminiKey: geminiKey.trim() });
 
   async function save() {
     await saveConfig(current());
-    setMsg('Salvo.');
+    setMsg(geminiKey.trim() ? 'Salvo.' : 'Chave removida. O coach volta a usar o servidor.');
   }
 
   async function test() {
     setBusy(true); setMsg('');
     try {
-      await pingCoach(current());
-      await saveConfig(current());
-      setMsg('✅ Conexão ok. Configuração salva.');
+      if (geminiKey.trim()) {
+        await pingCoach(current());
+        await saveConfig(current());
+        setMsg('✅ Sua chave funciona. Configuração salva.');
+      } else {
+        await saveConfig(current());
+        await pingCoach(await loadConfig());
+        setMsg('✅ Coach do servidor disponível.');
+      }
     } catch (e) {
       setMsg(`❌ ${e instanceof CoachError ? e.message : 'Falha na conexão.'}`);
     } finally { setBusy(false); }
@@ -40,11 +44,12 @@ export function CoachSettingsScreen({ onBack }: { onBack: () => void }) {
       <ScreenHeader title="Configurar coach" onBack={onBack} />
 
       <Text style={styles.help}>
-        Crie uma chave grátis em aistudio.google.com e cole abaixo. A chave fica guardada só neste celular e o app fala direto com o Google; nada passa por servidor.
+        O coach já vem pronto: basta entrar na sua conta (Ajustes → Conta e sincronização). Não precisa de chave.
       </Text>
-      <Text style={styles.label}>Chave do Gemini</Text>
-      <TextInput value={geminiKey} onChangeText={setGeminiKey} placeholder="Cole sua chave aqui" placeholderTextColor="#888" autoCapitalize="none" autoCorrect={false} secureTextEntry style={styles.input} />
-      <Btn label={busy ? 'Testando…' : 'Testar conexão e salvar'} tone="blue" disabled={busy || !configured(current())} onPress={test} />
+      <Text style={styles.label}>Chave própria do Gemini (opcional)</Text>
+      <Text style={styles.help}>Se preferir, cole uma chave sua de aistudio.google.com: o app fala direto com o Google, sem conta. Deixe vazio para usar o servidor.</Text>
+      <TextInput value={geminiKey} onChangeText={setGeminiKey} placeholder="Vazio = usar o servidor" placeholderTextColor="#888" autoCapitalize="none" autoCorrect={false} secureTextEntry style={styles.input} />
+      <Btn label={busy ? 'Testando…' : 'Testar conexão e salvar'} tone="blue" disabled={busy} onPress={test} />
       <Btn label="Salvar sem testar" tone="gray" onPress={save} />
       {!!msg && <Text style={styles.msg}>{msg}</Text>}
     </ScrollView>
