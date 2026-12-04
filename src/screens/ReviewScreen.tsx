@@ -11,13 +11,17 @@ import { useEngine } from '../engine/EngineProvider';
 import { CoachCard } from '../components/CoachCard';
 import { moveFacts } from '../coach/facts';
 import { useCoach } from '../coach/useCoach';
-import { Btn } from '../ui';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Btn, IconBtn, ColorDot, ScreenHeader } from '../ui';
+import { C } from '../theme';
 
 const COLOR: Record<MoveClass, string> = { best: '#8fd36b', good: '#b5d99c', inaccuracy: '#f0c050', mistake: '#f09040', blunder: '#ee5a4f' };
 
 export function ReviewScreen({ gameId, onBack }: { gameId: string; onBack: () => void }) {
   const { engine, status } = useEngine();
   const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const top = { paddingTop: insets.top + 8 };
   const [info, setInfo] = useState<GameInfo | null>(null);
   const [review, setReview] = useState<GameReview | null>(null);
   const [progress, setProgress] = useState<[number, number]>([0, 1]);
@@ -64,15 +68,15 @@ export function ReviewScreen({ gameId, onBack }: { gameId: string; onBack: () =>
   const game = useMemo(() => (fen ? new Game(fen) : null), [fen]);
   const boardSize = Math.min(width, 520);
 
-  if (!info) return <View style={styles.root}><Btn label="‹ Voltar" tone="gray" onPress={onBack} /><Text style={styles.text}>Partida não encontrada.</Text></View>;
+  if (!info) return <View style={[styles.root, top]}><ScreenHeader title="Partida" onBack={onBack} /><Text style={styles.text}>Partida não encontrada.</Text></View>;
 
   const header = (
-    <View style={styles.header}><Btn label="‹ Partidas" tone="gray" onPress={onBack} /><Text style={styles.title} numberOfLines={1}>{info.white} × {info.black}</Text></View>
+    <ScreenHeader title={`${info.white} × ${info.black}`} onBack={onBack} />
   );
 
   if (!review) {
     return (
-      <View style={styles.root}>
+      <View style={[styles.root, top]}>
         {header}
         <Text style={styles.text}>
           {error || (status === 'error' ? 'O motor não carregou.' : status === 'loading' ? 'Carregando o motor…' : `Analisando… posição ${progress[0]} de ${progress[1]}`)}
@@ -93,12 +97,12 @@ export function ReviewScreen({ gameId, onBack }: { gameId: string; onBack: () =>
   const patterns = (side: 'w' | 'b') => Object.entries(review.tags[side]).map(([t, n]) => `${t} ×${n}`).join(' · ') || 'nenhum padrão claro';
 
   return (
-    <ScrollView contentContainerStyle={styles.scroll}>
+    <ScrollView style={{ backgroundColor: C.bg }} contentContainerStyle={[styles.scroll, top, { paddingBottom: insets.bottom + 24 }]}>
       {header}
       <View style={styles.summary}>
         {(['w', 'b'] as const).map((s) => (
           <View key={s} style={styles.sideBox}>
-            <Text style={styles.sideTitle}>{s === 'w' ? '♔ Brancas' : '♚ Pretas'}  {Math.round(review.accuracy[s])}%</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><ColorDot color={s} /><Text style={styles.sideTitle}>{s === 'w' ? 'Brancas' : 'Pretas'}  {Math.round(review.accuracy[s])}%</Text></View>
             <Text style={styles.small}>
               {review.counts[s].blunder} graves · {review.counts[s].mistake} erros · {review.counts[s].inaccuracy} imprecisões
             </Text>
@@ -114,12 +118,12 @@ export function ReviewScreen({ gameId, onBack }: { gameId: string; onBack: () =>
       )}
 
       <View style={styles.nav}>
-        <Btn label="⏮" tone="gray" disabled={cur === 0} onPress={() => { setCur(0); setShowBefore(false); coach.clear(); }} />
-        <Btn label="‹" tone="gray" disabled={cur === 0} onPress={() => { setCur(cur - 1); setShowBefore(false); coach.clear(); }} />
+        <IconBtn icon="first" label="Início" disabled={cur === 0} onPress={() => { setCur(0); setShowBefore(false); coach.clear(); }} />
+        <IconBtn icon="prev" label="Anterior" disabled={cur === 0} onPress={() => { setCur(cur - 1); setShowBefore(false); coach.clear(); }} />
         <Text style={styles.ply}>{cur} / {review.moves.length}</Text>
-        <Btn label="›" tone="gray" disabled={cur >= review.moves.length} onPress={() => { setCur(cur + 1); setShowBefore(false); coach.clear(); }} />
-        <Btn label="⏭" tone="gray" disabled={cur >= review.moves.length} onPress={() => { setCur(review.moves.length); setShowBefore(false); coach.clear(); }} />
-        <Btn label="Girar" tone="gray" onPress={() => setFlipped((f) => !f)} />
+        <IconBtn icon="next" label="Próximo" disabled={cur >= review.moves.length} onPress={() => { setCur(cur + 1); setShowBefore(false); coach.clear(); }} />
+        <IconBtn icon="last" label="Fim" disabled={cur >= review.moves.length} onPress={() => { setCur(review.moves.length); setShowBefore(false); coach.clear(); }} />
+        <IconBtn icon="flip" label="Girar" onPress={() => setFlipped((f) => !f)} />
       </View>
 
       {move && (
@@ -156,20 +160,20 @@ export function ReviewScreen({ gameId, onBack }: { gameId: string; onBack: () =>
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, padding: 16, paddingTop: 44, gap: 12 },
-  scroll: { padding: 16, paddingTop: 44, gap: 10, alignItems: 'stretch' },
+  root: { flex: 1, padding: 16, gap: 12, backgroundColor: C.bg },
+  scroll: { padding: 16, gap: 10, alignItems: 'stretch' },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  title: { color: '#fff', fontSize: 18, fontWeight: '800', flex: 1 },
-  text: { color: '#fff', fontSize: 15 },
-  small: { color: '#bababa', fontSize: 13 },
-  section: { color: '#bababa', fontWeight: '700', marginTop: 8 },
-  progress: { height: 8, backgroundColor: '#3a3835', borderRadius: 4, overflow: 'hidden' },
+  title: { color: C.text, fontSize: 18, fontWeight: '800', flex: 1 },
+  text: { color: C.text, fontSize: 15 },
+  small: { color: C.muted, fontSize: 13 },
+  section: { color: C.muted, fontWeight: '700', marginTop: 8 },
+  progress: { height: 8, backgroundColor: C.card, borderRadius: 4, overflow: 'hidden' },
   progressFill: { height: 8, backgroundColor: '#5d9948' },
   summary: { gap: 8 },
-  sideBox: { backgroundColor: '#3a3835', padding: 10, borderRadius: 8, gap: 2 },
-  sideTitle: { color: '#fff', fontWeight: '800', fontSize: 16 },
+  sideBox: { backgroundColor: C.card, padding: 10, borderRadius: 8, gap: 2 },
+  sideTitle: { color: C.text, fontWeight: '800', fontSize: 16 },
   nav: { flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', marginTop: 8, flexWrap: 'wrap' },
-  ply: { color: '#fff', minWidth: 60, textAlign: 'center' },
-  card: { backgroundColor: '#3a3835', padding: 12, borderRadius: 10, gap: 6 },
+  ply: { color: C.text, minWidth: 60, textAlign: 'center' },
+  card: { backgroundColor: C.card, padding: 12, borderRadius: 10, gap: 6 },
   cardTitle: { fontSize: 16, fontWeight: '800' },
 });

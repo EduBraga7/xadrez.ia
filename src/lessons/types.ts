@@ -1,3 +1,5 @@
+import type { IconName } from '../iconNames';
+
 export type LessonStep = {
   text: string;
   /** Posição mostrada. Se omitida, usa `after` (ou a posição inicial). */
@@ -45,7 +47,7 @@ export type Lesson = {
 export type Module = {
   id: string;
   title: string;
-  emoji: string;
+  icon: IconName;
   summary: string;
   lessons: Lesson[];
 };

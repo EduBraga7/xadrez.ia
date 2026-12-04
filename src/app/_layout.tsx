@@ -1,6 +1,7 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React from 'react';
+import { C } from '../theme';
 import { EngineProvider } from '../engine/EngineProvider';
 import { ProgressProvider } from '../progress/ProgressProvider';
 import { SettingsProvider } from '../settings/SettingsProvider';
@@ -12,7 +13,7 @@ export default function RootLayout() {
       <ProgressProvider>
         <SettingsProvider>
           <StatusBar style="light" />
-          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#262421' } }} />
+          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg } }} />
         </SettingsProvider>
       </ProgressProvider>
     </EngineProvider>

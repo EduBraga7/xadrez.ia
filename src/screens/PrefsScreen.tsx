@@ -5,7 +5,7 @@ import { describeBackup, parseBackup } from '../backup/backup';
 import { exportBackup, restoreBackup } from '../backup/storage';
 import { useSettings } from '../settings/SettingsProvider';
 import { BOARD_THEMES, ThemeId } from '../settings/settings';
-import { Btn, Card, ScreenHeader } from '../ui';
+import { Btn, Card, ScreenHeader, Icon } from '../ui';
 import { C, R } from '../theme';
 
 export function PrefsScreen({ onBack, onOpenCoach }: { onBack: () => void; onOpenCoach: () => void }) {
@@ -103,7 +103,7 @@ export function PrefsScreen({ onBack, onOpenCoach }: { onBack: () => void; onOpe
 
       <Pressable onPress={onOpenCoach}>
         <Card>
-          <Text style={styles.h}>🎓 Coach de IA ›</Text>
+          <View style={styles.row}><Icon name="spark" size={20} color={C.green} /><Text style={[styles.h, { flex: 1 }]}>Coach de IA</Text><Icon name="chevron" size={20} color={C.muted} /></View>
           <Text style={styles.muted}>Configurar o servidor ou a sua chave do Gemini.</Text>
         </Card>
       </Pressable>

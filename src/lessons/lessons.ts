@@ -210,15 +210,15 @@ export const BASE_LESSONS: Lesson[] = [
 const base = (...ids: string[]): Lesson[] => ids.map((id) => BASE_LESSONS.find((l) => l.id === id)!);
 
 export const MODULES: Module[] = [
-  { id: 'fundamentos', title: 'Fundamentos', emoji: '♟️', summary: 'Tabuleiro, peças, valores, xeque, mate, notação e empates.',
+  { id: 'fundamentos', title: 'Fundamentos', icon: 'book', summary: 'Tabuleiro, peças, valores, xeque, mate, notação e empates.',
     lessons: [...base('tabuleiro', 'movimentos', 'valor', 'xeque', 'mates'), ...FUNDAMENTOS_EXTRA] },
-  { id: 'aberturas', title: 'Aberturas', emoji: '🚪', summary: 'Princípios, aberturas clássicas e armadilhas.',
+  { id: 'aberturas', title: 'Aberturas', icon: 'door', summary: 'Princípios, aberturas clássicas e armadilhas.',
     lessons: [...base('abertura'), ...ABERTURAS_EXTRA] },
-  { id: 'taticas', title: 'Táticas', emoji: '⚔️', summary: 'Garfos, cravadas, xeques duplos, mates clássicos.',
+  { id: 'taticas', title: 'Táticas', icon: 'bolt', summary: 'Garfos, cravadas, xeques duplos, mates clássicos.',
     lessons: [...base('taticas'), ...TATICAS_EXTRA] },
-  { id: 'finais', title: 'Finais', emoji: '🏁', summary: 'Rei ativo, oposição, finais de torre e como converter.', lessons: FINAIS },
-  { id: 'estrategia', title: 'Estratégia', emoji: '🧭', summary: 'Centro, estrutura de peões, peças ativas, segurança e planos.', lessons: ESTRATEGIA },
-  { id: 'pratica', title: 'Na prática', emoji: '🎓', summary: 'Checklist, erros comuns, rotina de estudo e prova final.', lessons: PRATICA },
+  { id: 'finais', title: 'Finais', icon: 'flag', summary: 'Rei ativo, oposição, finais de torre e como converter.', lessons: FINAIS },
+  { id: 'estrategia', title: 'Estratégia', icon: 'compass', summary: 'Centro, estrutura de peões, peças ativas, segurança e planos.', lessons: ESTRATEGIA },
+  { id: 'pratica', title: 'Na prática', icon: 'cap', summary: 'Checklist, erros comuns, rotina de estudo e prova final.', lessons: PRATICA },
 ];
 
 export const LESSONS: Lesson[] = MODULES.flatMap((m) => m.lessons);

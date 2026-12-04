@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Chess } from 'chess.js';
 import React, { useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Board } from '../components/Board';
 import { PromotionModal } from '../components/PromotionModal';
@@ -10,7 +10,7 @@ import { OPENINGS, Opening } from '../openings/repertoire';
 import { OpeningStats, isMastered, lineToUci, nextMoves, pickReply, recordRun } from '../openings/trainer';
 import { useSettings } from '../settings/SettingsProvider';
 import { useBoardInput } from '../useBoardInput';
-import { Btn, Card, ScreenHeader } from '../ui';
+import { Btn, Card, ColorDot, Icon, ScreenHeader } from '../ui';
 import { C, R } from '../theme';
 
 const KEY = 'xadrez.openings.v1';
@@ -52,13 +52,13 @@ function List({ stats, onPick, onBack }: { stats: OpeningStats; onPick: (o: Open
       <Text style={styles.muted}>Você joga o seu lado e o computador responde com a teoria. Errou? O app mostra o lance certo e você tenta de novo. Duas execuções sem erros = dominada ✅.</Text>
       {(['w', 'b'] as const).map((side) => (
         <View key={side} style={{ gap: 8 }}>
-          <Text style={styles.sec}>{side === 'w' ? '⚪ Com as brancas' : '⚫ Com as pretas'}</Text>
+          <View style={styles.row2}><ColorDot color={side} /><Text style={styles.sec}>{side === 'w' ? 'Com as brancas' : 'Com as pretas'}</Text></View>
           {OPENINGS.filter((o) => o.side === side).map((o) => (
             <Pressable key={o.id} onPress={() => onPick(o)} style={({ pressed }) => pressed && { opacity: 0.8 }}>
               <Card>
                 <View style={styles.row}>
                   <Text style={styles.h}>{o.title}</Text>
-                  <Text style={styles.meta}>{isMastered(stats, o) ? '✅ dominada' : stats[o.id] ? `${stats[o.id].clean} sem erro` : ''}</Text>
+                  {isMastered(stats, o) ? <View style={styles.row2}><Icon name="check" size={16} color={C.green} /><Text style={styles.meta}>dominada</Text></View> : <Text style={styles.meta}>{stats[o.id] ? `${stats[o.id].clean} sem erro` : ''}</Text>}
                 </View>
                 <Text style={styles.text}>{o.summary}</Text>
               </Card>
@@ -71,6 +71,7 @@ function List({ stats, onPick, onBack }: { stats: OpeningStats; onPick: (o: Open
 }
 
 function Session({ opening, onFinish, onRestart, onExit }: { opening: Opening; onFinish: (clean: boolean) => void; onRestart: () => void; onExit: () => void }) {
+  const insets = useSafeAreaInsets();
   const lines = useMemo(() => opening.lines.map(lineToUci), [opening]);
   const game = useMemo(() => new Game(), []);
   const [msg, setMsg] = useState(opening.side === 'w' ? 'Sua vez: faça o primeiro lance da abertura.' : 'O computador abre. Aguarde…');
@@ -148,11 +149,11 @@ function Session({ opening, onFinish, onRestart, onExit }: { opening: Opening; o
   const last = game.lastMove;
   const n = Math.ceil(game.history.length / 2) || 1;
   return (
-    <SafeAreaView style={styles.root}>
+    <View style={[styles.root, { paddingTop: insets.top + 8 }]}>
       <View style={styles.sHeader}>
         <Btn label="‹ Lista" tone="gray" onPress={onExit} />
         <View style={{ flex: 1 }}>
-          <Text style={styles.sMeta}>{opening.side === 'w' ? '⚪ Brancas' : '⚫ Pretas'} · lance {n}</Text>
+          <View style={styles.row2}><ColorDot color={opening.side} size={10} /><Text style={styles.sMeta}>{opening.side === 'w' ? 'Brancas' : 'Pretas'} · lance {n}</Text></View>
           <Text style={styles.sTitle} numberOfLines={1}>{opening.title}</Text>
         </View>
       </View>
@@ -184,13 +185,13 @@ function Session({ opening, onFinish, onRestart, onExit }: { opening: Opening; o
           </>
         ) : (
           <>
-            <View style={{ flex: 1 }}><Btn label="💡 Dica" tone="blue" disabled={busy || !userTurn()} onPress={showHint} /></View>
+            <View style={{ flex: 1 }}><Btn label="Dica" tone="blue" disabled={busy || !userTurn()} onPress={showHint} /></View>
             <View style={{ flex: 1 }}><Btn label="↻ Recomeçar" tone="gray" onPress={onRestart} /></View>
           </>
         )}
       </View>
-      <PromotionModal visible={!!input.pending} onChoose={input.choosePromotion} />
-    </SafeAreaView>
+      <PromotionModal visible={!!input.pending} onChoose={input.choosePromotion} color={game.turn} />
+    </View>
   );
 }
 
@@ -203,10 +204,11 @@ const styles = StyleSheet.create({
   sec: { color: C.text, fontSize: 17, fontWeight: '800' },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   h: { color: C.text, fontSize: 16, fontWeight: '800', flex: 1 },
+  row2: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   meta: { color: C.green, fontSize: 12, fontWeight: '700', borderRadius: R.sm },
   muted: { color: C.muted, lineHeight: 20 },
   text: { color: C.text, lineHeight: 21 },
-  root: { flex: 1, backgroundColor: C.bg, alignItems: 'center', paddingTop: 36 },
+  root: { flex: 1, backgroundColor: C.bg, alignItems: 'center' },
   sHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, alignSelf: 'stretch', paddingHorizontal: 12, marginBottom: 8 },
   sMeta: { color: C.muted, fontSize: 12 },
   sTitle: { color: C.text, fontSize: 16, fontWeight: '700' },

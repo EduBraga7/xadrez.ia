@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ENDGAMES, Endgame, GROUP_LABEL } from '../endgames/positions';
 import { LEVELS } from '../engine/levels';
 import { useEngine } from '../engine/EngineProvider';
-import { Card, ScreenHeader } from '../ui';
+import { Card, ColorDot, ScreenHeader } from '../ui';
 import { C, R } from '../theme';
 
 const GROUPS = ['basico', 'peoes', 'torres'] as const;
@@ -27,7 +27,7 @@ export function EndgamesScreen({ onBack, onStart }: { onBack: () => void; onStar
               <Card>
                 <View style={styles.row}>
                   <Text style={styles.h}>{e.title}</Text>
-                  <Text style={styles.meta}>{e.playerColor === 'w' ? '⚪' : '⚫'} · {LEVELS.find((l) => l.id === e.levelId)!.name}</Text>
+                  <View style={styles.row2}><ColorDot color={e.playerColor} size={12} /><Text style={styles.meta}>{LEVELS.find((l) => l.id === e.levelId)!.name}</Text></View>
                 </View>
                 <Text style={styles.text}>{e.goal}</Text>
                 <Text style={styles.tip}>💡 {e.tip}</Text>
@@ -49,6 +49,7 @@ const styles = StyleSheet.create({
   sec: { color: C.text, fontSize: 17, fontWeight: '800' },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   h: { color: C.text, fontSize: 16, fontWeight: '800', flex: 1 },
+  row2: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   meta: { color: C.muted, fontSize: 12, borderRadius: R.sm },
   muted: { color: C.muted, lineHeight: 20 },
   text: { color: C.text, lineHeight: 21 },

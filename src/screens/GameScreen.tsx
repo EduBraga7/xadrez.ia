@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Move } from 'chess.js';
-import { Board, PIECE_GLYPH } from '../components/Board';
+import { Board } from '../components/Board';
+import { Piece, PIECE_NAME } from '../components/Piece';
+import { PromotionModal } from '../components/PromotionModal';
 import { EvalBar } from '../components/EvalBar';
 import { Game, PieceSymbol, PromotionPiece, Square } from '../chess/game';
 import { useEngine } from '../engine/EngineProvider';
@@ -16,14 +18,9 @@ import { newGameId, playedGameInfo } from '../analysis/saved';
 import { removeGame, saveGame } from '../analysis/storage';
 import { useProgress } from '../progress/ProgressProvider';
 import { useSettings } from '../settings/SettingsProvider';
-import { Btn, IconBtn } from '../ui';
+import { Icon, IconBtn } from '../ui';
 import { C, R } from '../theme';
 import type { GameConfig } from './MenuScreen';
-
-const PROMO: { p: PromotionPiece; label: string }[] = [
-  { p: 'q', label: '♛ Dama' }, { p: 'r', label: '♜ Torre' },
-  { p: 'b', label: '♝ Bispo' }, { p: 'n', label: '♞ Cavalo' },
-];
 
 function statusText(g: Game): string {
   const s = g.status;
@@ -62,7 +59,7 @@ function PlayerBar({ name, sub, color, active, captured, lead, clock }: {
         {captured.length > 0 ? (
           <View style={styles.capRow}>
             <View style={styles.capChip}>
-              <Text style={[styles.capText, capColor === 'w' ? styles.capW : styles.capB]}>{captured.map((p) => PIECE_GLYPH[p]).join('')}</Text>
+              {captured.map((p, i) => <Piece key={i} color={capColor} type={p} size={20} style={i > 0 ? { marginLeft: -7 } : undefined} />)}
             </View>
             {lead > 0 && <Text style={styles.lead}>+{lead}</Text>}
           </View>
@@ -367,15 +364,15 @@ export function GameScreen({ config, onExit }: { config: GameConfig; onExit: () 
         </View>
 
         <View style={[styles.nav, { width: boardSize }]}>
-          <Pressable disabled={shownPly === 0} onPress={() => setViewPly(0)} style={[styles.navBtn, shownPly === 0 && styles.navOff]}><Text style={styles.navText}>⏮</Text></Pressable>
-          <Pressable disabled={shownPly === 0} onPress={() => setViewPly(Math.max(0, shownPly - 1))} style={[styles.navBtn, styles.navWide, shownPly === 0 && styles.navOff]}><Text style={styles.navText}>◀  Lance anterior</Text></Pressable>
-          <Pressable disabled={!viewing} onPress={() => setViewPly(shownPly + 1 >= total ? null : shownPly + 1)} style={[styles.navBtn, !viewing && styles.navOff]}><Text style={styles.navText}>▶</Text></Pressable>
-          <Pressable disabled={!viewing} onPress={() => setViewPly(null)} style={[styles.navBtn, !viewing && styles.navOff]}><Text style={styles.navText}>⏭</Text></Pressable>
+          <Pressable disabled={shownPly === 0} onPress={() => setViewPly(0)} style={[styles.navBtn, shownPly === 0 && styles.navOff]}><Icon name="first" size={18} color={shownPly === 0 ? C.muted : C.text} /></Pressable>
+          <Pressable disabled={shownPly === 0} onPress={() => setViewPly(Math.max(0, shownPly - 1))} style={[styles.navBtn, styles.navWide, shownPly === 0 && styles.navOff]}><Icon name="prev" size={18} color={shownPly === 0 ? C.muted : C.text} /><Text style={styles.navText}>Lance anterior</Text></Pressable>
+          <Pressable disabled={!viewing} onPress={() => setViewPly(shownPly + 1 >= total ? null : shownPly + 1)} style={[styles.navBtn, !viewing && styles.navOff]}><Icon name="next" size={18} color={!viewing ? C.muted : C.text} /></Pressable>
+          <Pressable disabled={!viewing} onPress={() => setViewPly(null)} style={[styles.navBtn, !viewing && styles.navOff]}><Icon name="last" size={18} color={!viewing ? C.muted : C.text} /></Pressable>
         </View>
         {viewing && (
           <Pressable onPress={() => setViewPly(null)} style={styles.banner}>
             <Text style={styles.bannerText}>
-              Revendo {shownPly === 0 ? 'o início da partida' : `o lance ${shownPly}: ${shownLast!.san}${shownLast!.captured ? ' (capturou ' + PIECE_GLYPH[shownLast!.captured] + ')' : ''}`} · toque para voltar ao jogo
+              Revendo {shownPly === 0 ? 'o início da partida' : `o lance ${shownPly}: ${shownLast!.san}${shownLast!.captured ? ' (capturou ' + PIECE_NAME[shownLast!.captured] + ')' : ''}`} · toque para voltar ao jogo
             </Text>
           </Pressable>
         )}
@@ -385,12 +382,12 @@ export function GameScreen({ config, onExit }: { config: GameConfig; onExit: () 
         </View>
 
         <View style={[styles.actions, { width: boardSize }]}>
-          {vsComputer && <IconBtn icon="💡" label={hintBusy ? '…' : 'Dica'} tone="blue" disabled={!humanTurn || over || hintBusy} onPress={askHint} />}
-          {vsComputer && <IconBtn icon="🎓" label={coachBusy ? '…' : 'Por quê?'} tone="green" disabled={!humanTurn || over || coachBusy} onPress={() => askCoachAbout('best')} />}
-          {vsComputer && <IconBtn icon="⚠️" label="Ameaças?" disabled={!humanTurn || over || coachBusy} onPress={() => askCoachAbout('threat')} />}
-          <IconBtn icon="↩️" label="Desfazer" disabled={!!tc} onPress={undo} />
-          <IconBtn icon="🔄" label="Girar" onPress={() => setFlipped((f) => !f)} />
-          <IconBtn icon="➕" label="Novo" onPress={newGame} />
+          {vsComputer && <IconBtn icon="bulb" label={hintBusy ? '…' : 'Dica'} tone="blue" disabled={!humanTurn || over || hintBusy} onPress={askHint} />}
+          {vsComputer && <IconBtn icon="cap" label={coachBusy ? '…' : 'Por quê?'} tone="green" disabled={!humanTurn || over || coachBusy} onPress={() => askCoachAbout('best')} />}
+          {vsComputer && <IconBtn icon="alert" label="Ameaças?" disabled={!humanTurn || over || coachBusy} onPress={() => askCoachAbout('threat')} />}
+          <IconBtn icon="undo" label="Desfazer" disabled={!!tc} onPress={undo} />
+          <IconBtn icon="flip" label="Girar" onPress={() => setFlipped((f) => !f)} />
+          <IconBtn icon="plus" label="Novo" onPress={newGame} />
         </View>
 
         <CoachCard loading={coach.loading} text={coach.text} error={coach.error} />
@@ -418,14 +415,7 @@ export function GameScreen({ config, onExit }: { config: GameConfig; onExit: () 
         </View>
       </ScrollView>
 
-      <Modal transparent visible={!!pending} animationType="fade">
-        <View style={styles.modalBg}>
-          <View style={styles.modal}>
-            <Text style={styles.modalTitle}>Promover peão para:</Text>
-            {PROMO.map(({ p, label }) => <Btn key={p} label={label} onPress={() => choosePromotion(p)} />)}
-          </View>
-        </View>
-      </Modal>
+      <PromotionModal visible={!!pending} onChoose={choosePromotion} color={game.turn} />
     </View>
   );
 }
@@ -457,13 +447,13 @@ const styles = StyleSheet.create({
   pillOn: { borderColor: C.green },
   pillText: { color: C.muted, fontSize: 12, fontWeight: '600' },
   capRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 },
-  capChip: { backgroundColor: '#b9b5ad', borderRadius: 6, paddingHorizontal: 6 },
+  capChip: { backgroundColor: '#b9b5ad', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 1, flexDirection: 'row', alignItems: 'center' },
   capText: { fontSize: 16, lineHeight: 22, letterSpacing: 1 },
   capW: { color: '#fff', textShadowColor: '#000', textShadowRadius: 2, textShadowOffset: { width: 0, height: 0 } },
   capB: { color: '#1b1b1b' },
   lead: { color: C.green, fontWeight: '800', fontSize: 13 },
   nav: { flexDirection: 'row', gap: 6, marginTop: 8, paddingHorizontal: 12 },
-  navBtn: { backgroundColor: C.card, borderRadius: R.md, paddingVertical: 10, paddingHorizontal: 14, alignItems: 'center', borderWidth: 1, borderColor: C.line },
+  navBtn: { backgroundColor: C.card, borderRadius: R.md, paddingVertical: 10, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8, borderWidth: 1, borderColor: C.line },
   navWide: { flex: 1 },
   navOff: { opacity: 0.35 },
   navText: { color: C.text, fontWeight: '700', fontSize: 14 },

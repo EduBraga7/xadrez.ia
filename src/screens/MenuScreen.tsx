@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View, Pressable } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Btn, Card, LogoTile } from '../ui';
+import { Btn, Card, ColorDot, Icon, LogoTile } from '../ui';
+import type { IconName } from '../iconNames';
 import { C, R, T } from '../theme';
 import { LEVELS } from '../engine/levels';
 import { useEngine } from '../engine/EngineProvider';
@@ -19,19 +20,19 @@ export type GameConfig =
 
 export type Route = { lesson: string } | 'lessons' | 'analysis' | 'settings' | 'mistakes' | 'prefs' | 'endgames' | 'openings' | { puzzles: string };
 
-function Stat({ icon, value, label }: { icon: string; value: string | number; label: string }) {
+function Stat({ icon, value, label }: { icon: IconName; value: string | number; label: string }) {
   return (
     <View style={styles.stat}>
-      <Text style={styles.statValue}>{icon} {value}</Text>
+      <View style={styles.statRow}><Icon name={icon} size={18} color={C.green} /><Text style={styles.statValue}>{value}</Text></View>
       <Text style={styles.statLabel}>{label}</Text>
     </View>
   );
 }
 
-function Tile({ icon, title, sub, onPress }: { icon: string; title: string; sub?: string; onPress: () => void }) {
+function Tile({ icon, title, sub, onPress }: { icon: IconName; title: string; sub?: string; onPress: () => void }) {
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [styles.tile, pressed && { opacity: 0.8 }]}>
-      <Text style={styles.tileIcon}>{icon}</Text>
+      <View style={styles.tileIcon}><Icon name={icon} size={22} color={C.green} /></View>
       <Text style={styles.tileTitle}>{title}</Text>
       {!!sub && <Text style={styles.tileSub}>{sub}</Text>}
     </Pressable>
@@ -61,9 +62,9 @@ export function MenuScreen({ onStart, onOpen }: { onStart: (c: GameConfig) => vo
       </View>
 
       <View style={styles.stats}>
-        <Stat icon="🔥" value={currentStreak(progress, today)} label="dias seguidos" />
-        <Stat icon="📘" value={`${progress.lessonsDone.length}/${LESSONS.length}`} label="lições" />
-        <Stat icon="🧩" value={st.solved} label="puzzles" />
+        <Stat icon="flame" value={currentStreak(progress, today)} label="dias seguidos" />
+        <Stat icon="book" value={`${progress.lessonsDone.length}/${LESSONS.length}`} label="lições" />
+        <Stat icon="bolt" value={st.solved} label="puzzles" />
       </View>
 
       {nextLesson && (
@@ -82,7 +83,7 @@ export function MenuScreen({ onStart, onOpen }: { onStart: (c: GameConfig) => vo
         </View>
         {goal.items.map((i) => (
           <View key={i.key} style={styles.goalRow}>
-            <Text style={styles.goalIcon}>{i.done ? '✅' : '⬜'}</Text>
+            <Icon name={i.done ? 'check' : 'circle'} size={20} color={i.done ? C.green : C.muted} />
             <Text style={[styles.goalText, i.done && { color: C.green }]}>
               {i.key === 'lessons' ? 'Fazer 1 lição' : i.key === 'puzzles' ? `Resolver ${i.need} puzzles` : 'Jogar 1 partida'}
             </Text>
@@ -103,9 +104,9 @@ export function MenuScreen({ onStart, onOpen }: { onStart: (c: GameConfig) => vo
           ))}
         </View>
         <View style={styles.seg}>
-          {([['w', '⚪ Brancas'], ['b', '⚫ Pretas']] as const).map(([c, label]) => (
+          {([['w', 'Brancas'], ['b', 'Pretas']] as const).map(([c, label]) => (
             <Pressable key={c} onPress={() => setColor(c)} style={[styles.segItem, color === c && styles.segOn]}>
-              <Text style={[styles.segText, color === c && { color: C.text }]}>{label}</Text>
+              <ColorDot color={c} /><Text style={[styles.segText, color === c && { color: C.text }]}>{label}</Text>
             </Pressable>
           ))}
         </View>
@@ -126,10 +127,10 @@ export function MenuScreen({ onStart, onOpen }: { onStart: (c: GameConfig) => vo
       </Card>
 
       <View style={styles.grid}>
-        <Tile icon="📘" title="Curso" sub="Do zero ao jogo consciente" onPress={() => onOpen('lessons')} />
-        <Tile icon="🚪" title="Aberturas" sub="Treine seu repertório" onPress={() => onOpen('openings')} />
-        <Tile icon="🏁" title="Finais" sub="Converta posições ganhas" onPress={() => onOpen('endgames')} />
-        <Tile icon="🎯" title="Meus erros" sub="Padrões e treino" onPress={() => onOpen('mistakes')} />
+        <Tile icon="book" title="Curso" sub="Do zero ao jogo consciente" onPress={() => onOpen('lessons')} />
+        <Tile icon="door" title="Aberturas" sub="Treine seu repertório" onPress={() => onOpen('openings')} />
+        <Tile icon="flag" title="Finais" sub="Converta posições ganhas" onPress={() => onOpen('endgames')} />
+        <Tile icon="target" title="Meus erros" sub="Padrões e treino" onPress={() => onOpen('mistakes')} />
       </View>
 
       <Card>
@@ -143,9 +144,9 @@ export function MenuScreen({ onStart, onOpen }: { onStart: (c: GameConfig) => vo
       </Card>
 
       <View style={styles.grid}>
-        <Tile icon="📂" title="Minhas partidas" sub="Salvas e análise" onPress={() => onOpen('analysis')} />
-        <Tile icon="⚙️" title="Ajustes" sub="Tabuleiro, backup, coach" onPress={() => onOpen('prefs')} />
-        <Tile icon="👥" title="Dois jogadores" sub="Mesmo aparelho" onPress={() => onStart({ mode: 'local' })} />
+        <Tile icon="folder" title="Minhas partidas" sub="Salvas e análise" onPress={() => onOpen('analysis')} />
+        <Tile icon="sliders" title="Ajustes" sub="Tabuleiro, backup, coach" onPress={() => onOpen('prefs')} />
+        <Tile icon="users" title="Dois jogadores" sub="Mesmo aparelho" onPress={() => onStart({ mode: 'local' })} />
       </View>
     </ScrollView>
   );
@@ -171,12 +172,13 @@ const styles = StyleSheet.create({
   times: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   time: { backgroundColor: C.card2, paddingVertical: 7, paddingHorizontal: 12, borderRadius: R.sm },
   seg: { flexDirection: 'row', backgroundColor: C.card2, borderRadius: R.md, padding: 3 },
-  segItem: { flex: 1, paddingVertical: 9, alignItems: 'center', borderRadius: R.sm },
+  segItem: { flex: 1, paddingVertical: 9, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8, borderRadius: R.sm },
   segOn: { backgroundColor: C.bg },
   segText: { color: C.muted, fontWeight: '700' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   tile: { flexBasis: '47%', flexGrow: 1, backgroundColor: C.card, borderRadius: R.lg, padding: 14, gap: 2 },
-  tileIcon: { fontSize: 24, marginBottom: 4 },
+  tileIcon: { width: 40, height: 40, borderRadius: R.sm, backgroundColor: C.card2, alignItems: 'center', justifyContent: 'center', marginBottom: 6 },
+  statRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   tileTitle: { color: C.text, fontWeight: '700', fontSize: 15 },
   tileSub: { color: C.muted, fontSize: 12 },
   row: { flexDirection: 'row', gap: 8, justifyContent: 'space-between', alignItems: 'center' },

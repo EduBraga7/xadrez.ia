@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { LESSONS, MODULES } from '../lessons/lessons';
 import { useProgress } from '../progress/ProgressProvider';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Btn, Card, ScreenHeader } from '../ui';
+import { Btn, Card, Icon, ScreenHeader } from '../ui';
 import { C, R } from '../theme';
 
 export function LessonsScreen({ onOpen, onBack }: { onOpen: (id: string) => void; onBack: () => void }) {
@@ -33,7 +33,7 @@ export function LessonsScreen({ onOpen, onBack }: { onOpen: (id: string) => void
         return (
           <View key={m.id} style={{ gap: 8 }}>
             <View style={styles.modHead}>
-              <Text style={styles.modTitle}>{m.emoji} {m.title}</Text>
+              <View style={styles.modName}><Icon name={m.icon} size={20} color={C.green} /><Text style={styles.modTitle}>{m.title}</Text></View>
               <Text style={styles.muted}>{md}/{m.lessons.length}</Text>
             </View>
             <Text style={styles.muted}>{m.summary}</Text>
@@ -45,7 +45,7 @@ export function LessonsScreen({ onOpen, onBack }: { onOpen: (id: string) => void
                     <Text style={styles.cardTitle}>{l.title}</Text>
                     <Text style={styles.cardSub}>{l.summary}</Text>
                   </View>
-                  <Text style={styles.meta}>{ok ? '✅' : l.minutes ? `${l.minutes} min` : '›'}</Text>
+                  {ok ? <Icon name="check" size={22} color={C.green} /> : <Text style={styles.meta}>{l.minutes ? `${l.minutes} min` : ''}</Text>}
                 </Pressable>
               );
             })}
@@ -65,6 +65,7 @@ const styles = StyleSheet.create({
   fill: { height: 8, backgroundColor: C.green, borderRadius: 4 },
   muted: { color: C.muted },
   modHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  modName: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   modTitle: { color: C.text, fontSize: 18, fontWeight: '800' },
   card: { backgroundColor: C.card, padding: 14, borderRadius: R.md, flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderColor: C.line },
   cardDone: { borderColor: C.greenDark },

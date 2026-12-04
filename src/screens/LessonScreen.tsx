@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Board } from '../components/Board';
 import { PromotionModal } from '../components/PromotionModal';
 import { Game, Square } from '../chess/game';
@@ -10,7 +11,7 @@ import type { LessonStep } from '../lessons/types';
 import { useProgress } from '../progress/ProgressProvider';
 import { useSettings } from '../settings/SettingsProvider';
 import { useBoardInput } from '../useBoardInput';
-import { Btn } from '../ui';
+import { Btn, Icon } from '../ui';
 import { C, R } from '../theme';
 
 const DEMO_MS = 1800;
@@ -27,6 +28,7 @@ export function LessonScreen({ lessonId, onExit, onNext }: { lessonId: string; o
   const lesson = LESSONS.find((l) => l.id === lessonId)!;
   const mod = MODULES.find((m) => m.lessons.some((l) => l.id === lessonId))!;
   const nextLesson = LESSONS[LESSONS.findIndex((l) => l.id === lessonId) + 1];
+  const insets = useSafeAreaInsets();
   const { finishLesson } = useProgress();
   const { feedback: buzz } = useSettings();
   const [index, setIndex] = useState(0);
@@ -85,7 +87,7 @@ export function LessonScreen({ lessonId, onExit, onNext }: { lessonId: string; o
 
   const canAdvance = (!step.task || solved) && (!step.quiz || quizDone);
   const last = game.lastMove;
-  const caption = demo ? (ply === 0 ? 'Toque em ▶ para ver a jogada.' : demo.notes?.[ply - 1] ?? '') : '';
+  const caption = demo ? (ply === 0 ? 'Toque em play para ver a jogada.' : demo.notes?.[ply - 1] ?? '') : '';
   const flipped = !!step.flip;
   const pct = (index + 1) / lesson.steps.length;
   const arrows = [
@@ -94,11 +96,11 @@ export function LessonScreen({ lessonId, onExit, onNext }: { lessonId: string; o
   ];
 
   return (
-    <SafeAreaView style={styles.root}>
+    <View style={[styles.root, { paddingTop: insets.top + 8 }]}>
       <View style={styles.header}>
         <Btn label="‹ Sair" tone="gray" onPress={onExit} />
         <View style={{ flex: 1 }}>
-          <Text style={styles.module} numberOfLines={1}>{mod.emoji} {mod.title}</Text>
+          <Text style={styles.module} numberOfLines={1}>{mod.title}</Text>
           <Text style={styles.title} numberOfLines={1}>{lesson.title}</Text>
         </View>
         <Text style={styles.count}>{index + 1}/{lesson.steps.length}</Text>
@@ -121,12 +123,12 @@ export function LessonScreen({ lessonId, onExit, onNext }: { lessonId: string; o
 
       {demo && (
         <View style={styles.player}>
-          <Pressable style={styles.pbtn} disabled={ply === 0} onPress={() => { setPlaying(false); setPly(0); }}><Text style={styles.pglyph}>⏮</Text></Pressable>
-          <Pressable style={styles.pbtn} disabled={ply === 0} onPress={() => { setPlaying(false); setPly((p) => Math.max(0, p - 1)); }}><Text style={styles.pglyph}>◀</Text></Pressable>
+          <Pressable style={styles.pbtn} disabled={ply === 0} onPress={() => { setPlaying(false); setPly(0); }}><Icon name="first" size={18} /></Pressable>
+          <Pressable style={styles.pbtn} disabled={ply === 0} onPress={() => { setPlaying(false); setPly((p) => Math.max(0, p - 1)); }}><Icon name="prev" size={18} /></Pressable>
           <Pressable style={[styles.pbtn, styles.pmain]} onPress={() => { if (ply >= total) { setPly(0); setPlaying(true); } else setPlaying(!running); }}>
-            <Text style={styles.pglyph}>{running ? '⏸' : ply >= total ? '↻' : '▶'}</Text>
+            <Icon name={running ? 'pause' : ply >= total ? 'flip' : 'play'} size={20} color={C.bg} />
           </Pressable>
-          <Pressable style={styles.pbtn} disabled={ply >= total} onPress={() => { setPlaying(false); setPly((p) => Math.min(total, p + 1)); }}><Text style={styles.pglyph}>▶▶</Text></Pressable>
+          <Pressable style={styles.pbtn} disabled={ply >= total} onPress={() => { setPlaying(false); setPly((p) => Math.min(total, p + 1)); }}><Icon name="next" size={18} /></Pressable>
           <Text style={styles.pcount}>{ply}/{total}</Text>
         </View>
       )}
@@ -163,13 +165,13 @@ export function LessonScreen({ lessonId, onExit, onNext }: { lessonId: string; o
           )}
         </View>
       </View>
-      <PromotionModal visible={!!input.pending} onChoose={input.choosePromotion} />
-    </SafeAreaView>
+      <PromotionModal visible={!!input.pending} onChoose={input.choosePromotion} color={taskGame.turn} />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: C.bg, alignItems: 'center', paddingTop: 36 },
+  root: { flex: 1, backgroundColor: C.bg, alignItems: 'center' },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, alignSelf: 'stretch', paddingHorizontal: 12 },
   module: { color: C.muted, fontSize: 12 },
   title: { color: C.text, fontSize: 16, fontWeight: '700' },

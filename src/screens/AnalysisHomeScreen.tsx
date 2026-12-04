@@ -5,7 +5,7 @@ import { fetchRecentGames } from '../analysis/chesscom';
 import { GameInfo, parseGames } from '../analysis/pgn';
 import { OUTCOME_LABEL, outcome } from '../analysis/saved';
 import { addGames, clearGames, loadGames, loadUser, removeGame, saveUser } from '../analysis/storage';
-import { Btn, ScreenHeader } from '../ui';
+import { Btn, ScreenHeader, Icon } from '../ui';
 import { C, R } from '../theme';
 
 const OUT_COLOR = { win: C.green, loss: C.red, draw: C.muted, open: C.amber, unknown: C.muted } as const;
@@ -94,7 +94,7 @@ export function AnalysisHomeScreen({ onOpen, onBack }: { onOpen: (id: string) =>
               </Text>
             </View>
             <Text style={styles.badge}>{played ? 'Jogada aqui' : 'Importada'}</Text>
-            <Pressable onPress={() => confirmDelete(g)} hitSlop={12} style={styles.delBtn}><Text style={styles.del}>🗑</Text></Pressable>
+            <Pressable onPress={() => confirmDelete(g)} hitSlop={12} style={styles.delBtn}><Icon name="trash" size={20} color={C.muted} /></Pressable>
           </Pressable>
         );
       })}

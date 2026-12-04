@@ -1,15 +1,12 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import type { Color, PieceSymbol, Square } from '../chess/game';
+import { Piece } from './Piece';
 import { BOARD_THEMES } from '../settings/settings';
 import { useSettings } from '../settings/SettingsProvider';
 
 type Cell = { square: Square; type: PieceSymbol; color: Color } | null;
 
-export const PIECE_GLYPH: Record<PieceSymbol, string> = {
-  k: '♚︎', q: '♛︎', r: '♜︎',
-  b: '♝︎', n: '♞︎', p: '♟︎',
-};
 
 const ARROW = '#E8743B';
 
@@ -69,16 +66,7 @@ export function Board({ board, selected, targets, lastMove, lastMoveBy, checkSqu
                 accessibilityLabel={`${sq}${piece ? ' ' + piece.color + piece.type : ''}`}
                 style={{ width: cell, height: cell, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}
               >
-                {piece && (
-                  <Text
-                    style={[
-                      { fontSize: cell * 0.8, lineHeight: cell },
-                      piece.color === 'w' ? styles.white : styles.black,
-                    ]}
-                  >
-                    {PIECE_GLYPH[piece.type]}
-                  </Text>
-                )}
+                {piece && <Piece color={piece.color} type={piece.type} size={cell} />}
                 {isTarget && (
                   <View
                     pointerEvents="none"
@@ -120,8 +108,6 @@ function Arrow({ from, to, cell, color = ARROW }: { from: { x: number; y: number
 const styles = StyleSheet.create({
   row: { flexDirection: 'row' },
   arrowLayer: { ...StyleSheet.absoluteFill as object, opacity: 0.75 },
-  white: { color: '#fff', textShadowColor: '#000', textShadowRadius: 2, textShadowOffset: { width: 0, height: 0 } },
-  black: { color: '#1b1b1b' },
   dot: { position: 'absolute', backgroundColor: 'rgba(0,0,0,0.22)' },
   ring: { position: 'absolute', borderWidth: 4, borderColor: 'rgba(0,0,0,0.22)' },
   coord: { position: 'absolute', fontSize: 10, fontWeight: '700' },
