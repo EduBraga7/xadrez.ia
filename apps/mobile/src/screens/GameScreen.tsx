@@ -129,8 +129,11 @@ export function GameScreen({ config, onExit }: { config: GameConfig; onExit: () 
   const version = useRef(0);
   const coach = useCoach();
   const [coachBusy, setCoachBusy] = useState(false);
-  const { width } = useAppWidth();
-  const boardSize = Math.min(width, 520);
+  const { width, height, wide } = useAppWidth();
+  // No computador o tabuleiro cresce até caber na altura da janela, com o painel ao lado.
+  const boardSize = wide ? Math.max(360, Math.min(680, height - 230, width - 440)) : Math.min(width, 520);
+  // No painel lateral os controles ocupam a largura do painel, não a do tabuleiro.
+  const panelW = wide ? undefined : boardSize;
   // null = jogo ao vivo; número = revendo a posição após esse lance (0 = início).
   const [viewPly, setViewPly] = useState<number | null>(null);
   const historyRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
@@ -403,15 +406,9 @@ export function GameScreen({ config, onExit }: { config: GameConfig; onExit: () 
         ? `${level!.name} jogou ${last!.san}${last!.captured ? ` e capturou ${PIECE_LOST[last!.captured]}` : ''}${game.status.kind === 'playing' && game.status.check ? ' — xeque!' : ''}`
         : statusText(game);
 
-  return (
-    <View style={[styles.container, { paddingTop: insets.top + 8 }]}>
-      <View style={styles.header}>
-        <Pressable onPress={onExit} style={styles.back} hitSlop={8}><Text style={styles.backText}>‹</Text></Pressable>
-        <Text style={styles.title}>{config.mode === 'computer' && config.title ? config.title : vsComputer ? 'Contra o computador' : 'Dois jogadores'}</Text>
-        <View style={styles.back} />
-      </View>
-
-      <ScrollView contentContainerStyle={{ alignItems: 'center', paddingBottom: insets.bottom + 24 }} showsVerticalScrollIndicator={false}>
+  // Tabuleiro (com jogadores e navegação) e painel de controles: empilhados no celular, lado a lado no computador.
+  const boardColumn = (
+    <>
         <View style={{ width: boardSize, paddingHorizontal: 12 }}>
           <PlayerBar name={sideName(topColor)} sub={sideSub(topColor)} color={topColor} active={!over && !viewing && game.turn === topColor} captured={caps[topColor]} lead={topColor === 'w' ? caps.lead : -caps.lead} clock={tc ? clocks[topColor] : undefined} />
         </View>
@@ -427,6 +424,7 @@ export function GameScreen({ config, onExit }: { config: GameConfig; onExit: () 
           threats={viewing ? [] : threats}
           flipped={flipped}
           onPressSquare={onPressSquare}
+          size={boardSize}
         />
         <View style={{ width: boardSize, paddingHorizontal: 12 }}>
           <PlayerBar name={sideName(bottomColor)} sub={sideSub(bottomColor)} color={bottomColor} active={!over && !viewing && game.turn === bottomColor} captured={caps[bottomColor]} lead={bottomColor === 'w' ? caps.lead : -caps.lead} clock={tc ? clocks[bottomColor] : undefined} />
@@ -445,7 +443,10 @@ export function GameScreen({ config, onExit }: { config: GameConfig; onExit: () 
             </Text>
           </Pressable>
         )}
-
+    </>
+  );
+  const panel = (
+    <>
         <View style={[styles.status, opponentMoved && !over && styles.statusOpp, over && styles.statusEnd]}>
           <Text style={styles.statusText}>{statusMsg}</Text>
         </View>
@@ -455,12 +456,12 @@ export function GameScreen({ config, onExit }: { config: GameConfig; onExit: () 
           </Text>
         )}
         {vsComputer && over && total >= 4 && (
-          <View style={{ width: boardSize, paddingHorizontal: 12, marginTop: 10 }}>
+          <View style={{ width: panelW, paddingHorizontal: 12, marginTop: 10 }}>
             <IconBtn icon="spark" label={summaryBusy ? 'Analisando…' : 'Resumo do coach'} tone="green" disabled={summaryBusy || coach.loading} onPress={askSummary} />
           </View>
         )}
 
-        <View style={[styles.actions, { width: boardSize }]}>
+        <View style={[styles.actions, { width: panelW }]}>
           {vsComputer && <IconBtn icon="bulb" label={hintBusy ? '…' : 'Dica'} tone="blue" disabled={!humanTurn || over || hintBusy} onPress={askHint} />}
           {vsComputer && <IconBtn icon="cap" label={coachBusy ? '…' : 'Por quê?'} tone="green" disabled={!humanTurn || over || coachBusy} onPress={() => askCoachAbout('best')} />}
           {vsComputer && <IconBtn icon="alert" label="Ameaças?" disabled={!humanTurn || over || coachBusy} onPress={() => askCoachAbout('threat')} />}
@@ -478,7 +479,7 @@ export function GameScreen({ config, onExit }: { config: GameConfig; onExit: () 
           </View>
         )}
 
-        <View style={[styles.history, { width: boardSize }]}>
+        <View style={[styles.history, { width: panelW }]}>
           <ScrollView ref={historyRef} horizontal showsHorizontalScrollIndicator={false} onContentSizeChange={() => historyRef.current?.scrollToEnd({ animated: true })} contentContainerStyle={{ gap: 8, paddingHorizontal: 12 }}>
             {total === 0 ? <Text style={styles.historyEmpty}>Faça o primeiro lance.</Text> : pairs.map((_, i) => (
               <View key={i} style={styles.pairBox}>
@@ -492,7 +493,30 @@ export function GameScreen({ config, onExit }: { config: GameConfig; onExit: () 
             ))}
           </ScrollView>
         </View>
-      </ScrollView>
+    </>
+  );
+
+  return (
+    <View style={[styles.container, { paddingTop: insets.top + 8 }]}>
+      <View style={styles.header}>
+        <Pressable onPress={onExit} style={styles.back} hitSlop={8}><Text style={styles.backText}>‹</Text></Pressable>
+        <Text style={styles.title}>{config.mode === 'computer' && config.title ? config.title : vsComputer ? 'Contra o computador' : 'Dois jogadores'}</Text>
+        <View style={styles.back} />
+      </View>
+
+      {wide ? (
+        <View style={styles.wideRow}>
+          <View style={{ alignItems: 'center' }}>{boardColumn}</View>
+          <ScrollView style={styles.widePanel} contentContainerStyle={{ alignItems: 'stretch', paddingBottom: insets.bottom + 24 }} showsVerticalScrollIndicator={false}>
+            {panel}
+          </ScrollView>
+        </View>
+      ) : (
+        <ScrollView contentContainerStyle={{ alignItems: 'center', paddingBottom: insets.bottom + 24 }} showsVerticalScrollIndicator={false}>
+          {boardColumn}
+          {panel}
+        </ScrollView>
+      )}
 
       <PromotionModal visible={!!pending} onChoose={choosePromotion} color={game.turn} />
     </View>
@@ -501,6 +525,8 @@ export function GameScreen({ config, onExit }: { config: GameConfig; onExit: () 
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: C.bg },
+  wideRow: { flex: 1, flexDirection: 'row', gap: 20, paddingHorizontal: 16, justifyContent: 'center' },
+  widePanel: { width: 400, flexGrow: 0 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12, paddingBottom: 6 },
   back: { width: 40, height: 40, borderRadius: 20, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center' },
   backText: { color: C.text, fontSize: 26, lineHeight: 28, marginTop: -2 },

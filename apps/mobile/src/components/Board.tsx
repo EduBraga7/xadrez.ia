@@ -27,13 +27,15 @@ type Props = {
   threats?: Square[];
   flipped?: boolean;
   onPressSquare: (sq: Square) => void;
+  /** Lado do tabuleiro em px (padrão: largura da tela, até 520). */
+  size?: number;
 };
 
-export function Board({ board, selected, targets, lastMove, lastMoveBy, checkSquare, arrows, hint, threats, flipped, onPressSquare }: Props) {
+export function Board({ board, selected, targets, lastMove, lastMoveBy, checkSquare, arrows, hint, threats, flipped, onPressSquare, size: sizeProp }: Props) {
   const { width } = useAppWidth();
   const { settings } = useSettings();
   const { light: LIGHT, dark: DARK } = BOARD_THEMES[settings.theme];
-  const size = Math.min(width, 520);
+  const size = sizeProp ?? Math.min(width, 520);
   const cell = size / 8;
   const center = (sq: Square) => {
     const f = 'abcdefgh'.indexOf(sq[0]);

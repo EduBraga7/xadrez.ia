@@ -1,5 +1,6 @@
 import React, { useCallback, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
+import { useAppWidth } from '../useAppWidth';
 import { AdaptiveState, loadAdaptive } from '../engine/adaptive';
 import { ScrollView, StyleSheet, Text, View, Pressable } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -52,6 +53,7 @@ export function MenuScreen({ onStart, onOpen }: { onStart: (c: GameConfig) => vo
   const [color, setColor] = useState<Color>('w');
   const [timeId, setTimeId] = useState('none');
   const engine = useEngine();
+  const { wide } = useAppWidth();
   const [adaptive, setAdaptive] = useState<AdaptiveState | null>(null);
   useFocusEffect(useCallback(() => { loadAdaptive().then(setAdaptive); }, []));
 
@@ -71,6 +73,8 @@ export function MenuScreen({ onStart, onOpen }: { onStart: (c: GameConfig) => vo
         <Stat icon="bolt" value={st.solved} label="puzzles" />
       </View>
 
+      <View style={wide ? styles.cols : styles.col}>
+        <View style={wide ? styles.colMain : styles.col}>
       {nextLesson && (
         <Card>
           <Text style={styles.nextLabel}>{progress.lessonsDone.length === 0 ? 'COMECE POR AQUI' : 'CONTINUE DE ONDE PAROU'}</Text>
@@ -96,7 +100,8 @@ export function MenuScreen({ onStart, onOpen }: { onStart: (c: GameConfig) => vo
         ))}
         {goal.doneCount === goal.total && <Text style={styles.goalDone}>Meta cumprida! Volte amanhã para manter a sequência 🔥</Text>}
       </Card>
-
+          {!wide && (
+            <>
       <Card>
         <Text style={styles.cardTitle}>Jogar contra o computador</Text>
         <View style={styles.levels}>
@@ -129,7 +134,6 @@ export function MenuScreen({ onStart, onOpen }: { onStart: (c: GameConfig) => vo
         />
         {engine.status === 'error' && <Text style={styles.error}>{engine.message}</Text>}
       </Card>
-
       <Card>
         <View style={styles.row}>
           <Text style={styles.cardTitle}>Bot adaptativo</Text>
@@ -146,7 +150,8 @@ export function MenuScreen({ onStart, onOpen }: { onStart: (c: GameConfig) => vo
           onPress={() => onStart({ mode: 'computer', levelId: 0, playerColor: color, adaptive: true })}
         />
       </Card>
-
+            </>
+          )}
       <View style={styles.grid}>
         <Tile icon="book" title="Curso" sub="Do zero ao jogo consciente" onPress={() => onOpen('lessons')} />
         <Tile icon="door" title="Aberturas" sub="Treine seu repertório" onPress={() => onOpen('openings')} />
@@ -169,12 +174,70 @@ export function MenuScreen({ onStart, onOpen }: { onStart: (c: GameConfig) => vo
         <Tile icon="sliders" title="Ajustes" sub="Tabuleiro, backup, coach" onPress={() => onOpen('prefs')} />
         <Tile icon="users" title="Dois jogadores" sub="Mesmo aparelho" onPress={() => onStart({ mode: 'local' })} />
       </View>
+        </View>
+        {wide && (
+          <View style={styles.colSide}>
+      <Card>
+        <Text style={styles.cardTitle}>Jogar contra o computador</Text>
+        <View style={styles.levels}>
+          {LEVELS.map((l) => (
+            <Pressable key={l.id} onPress={() => setLevelId(l.id)} style={[styles.level, l.id === levelId && styles.levelOn]}>
+              <Text style={styles.levelName} numberOfLines={1}>{l.name}</Text>
+              <Text style={styles.levelElo}>~{l.approxElo}</Text>
+            </Pressable>
+          ))}
+        </View>
+        <View style={styles.seg}>
+          {([['w', 'Brancas'], ['b', 'Pretas']] as const).map(([c, label]) => (
+            <Pressable key={c} onPress={() => setColor(c)} style={[styles.segItem, color === c && styles.segOn]}>
+              <ColorDot color={c} /><Text style={[styles.segText, color === c && { color: C.text }]}>{label}</Text>
+            </Pressable>
+          ))}
+        </View>
+        <Text style={styles.cardSub}>Relógio</Text>
+        <View style={styles.times}>
+          {TIME_CONTROLS.map((t) => (
+            <Pressable key={t.id} onPress={() => setTimeId(t.id)} style={[styles.time, t.id === timeId && styles.levelOn]}>
+              <Text style={[styles.levelName, t.id !== timeId && { color: C.muted }]}>{t.label}</Text>
+            </Pressable>
+          ))}
+        </View>
+        <Btn
+          label={engine.status === 'ready' ? 'Jogar' : engine.status === 'loading' ? 'Carregando motor…' : 'Motor indisponível'}
+          disabled={engine.status !== 'ready'}
+          onPress={() => onStart({ mode: 'computer', levelId, playerColor: color, timeId })}
+        />
+        {engine.status === 'error' && <Text style={styles.error}>{engine.message}</Text>}
+      </Card>
+      <Card>
+        <View style={styles.row}>
+          <Text style={styles.cardTitle}>Bot adaptativo</Text>
+          <Text style={styles.goalCount}>{adaptive?.rating ?? '…'}</Text>
+        </View>
+        <Text style={styles.cardSub}>
+          {adaptive && adaptive.games > 0
+            ? `Fica mais forte quando você vence e mais fraco quando perde. ${adaptive.wins}V · ${adaptive.draws}E · ${adaptive.losses}D`
+            : 'Fica mais forte quando você vence e mais fraco quando perde, até achar o seu nível.'}
+        </Text>
+        <Btn
+          label={engine.status === 'ready' ? `Jogar de ${color === 'w' ? 'brancas' : 'pretas'}` : 'Carregando motor…'}
+          disabled={engine.status !== 'ready'}
+          onPress={() => onStart({ mode: 'computer', levelId: 0, playerColor: color, adaptive: true })}
+        />
+      </Card>
+          </View>
+        )}
+      </View>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   container: { padding: 16, gap: 14, alignItems: 'stretch' },
+  col: { gap: 14 },
+  cols: { flexDirection: 'row', gap: 16, alignItems: 'flex-start' },
+  colMain: { flex: 1, gap: 14 },
+  colSide: { width: 400, gap: 14 },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 4 },
   title: { ...T.display, color: C.text },
   tagline: { color: C.muted, fontSize: 14, marginTop: 2 },
