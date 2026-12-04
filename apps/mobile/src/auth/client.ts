@@ -4,7 +4,7 @@ import { jwtClient } from 'better-auth/client/plugins';
 import * as SecureStore from 'expo-secure-store';
 
 /** Servidor de login (apps/server na Vercel). A sessão fica no SecureStore do aparelho. */
-export const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'https://xadrez-ia-api.vercel.app';
+export const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'https://xadrez-ia-web.vercel.app';
 
 export const authClient = createAuthClient({
   baseURL: `${API_URL}/api/auth`,

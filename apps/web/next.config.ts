@@ -1,16 +1,13 @@
 import type { NextConfig } from 'next';
 
-/** API de login (apps/api). O site repassa /api/auth/* para ela, então o cookie de sessão é do próprio site. */
-const AUTH_API = process.env.AUTH_API_URL ?? 'https://xadrez-ia-api.vercel.app';
-
 const config: NextConfig = {
   reactStrictMode: true,
+  // pg é nativo do Node: fica fora do bundle das rotas de API.
+  serverExternalPackages: ['pg'],
   async rewrites() {
     return {
-      beforeFiles: [
-        { source: '/api/auth/:path*', destination: `${AUTH_API}/api/auth/:path*` },
-        { source: '/api/coach', destination: `${AUTH_API}/api/coach` },
-      ],
+      // Login (/api/auth/*) e coach (/api/coach) são rotas do próprio site, em app/api.
+      beforeFiles: [],
       afterFiles: [],
       // O jogo (Expo web, saída "single") é um SPA: rotas que não são arquivos caem no index.html.
       fallback: [

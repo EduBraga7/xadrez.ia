@@ -7,17 +7,24 @@
     "build": "npm run build:game && next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "build:game": "npm run export:web -w xadrez.ia && node scripts/copy-game.mjs"
+    "build:game": "npm run export:web -w xadrez.ia && node scripts/copy-game.mjs",
+    "migrate": "npx auth@latest migrate --config lib/server/auth.ts"
   },
   "dependencies": {
     "next": "16.5.0",
     "react": "19.3.0",
-    "react-dom": "19.3.0"
+    "react-dom": "19.3.0",
+    "@better-auth/expo": "1.7.29",
+    "better-auth": "1.7.29",
+    "kysely": "*",
+    "pg": "^8",
+    "chess.js": "^1.4.0"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
     "@types/react": "~19.3.0",
     "@types/react-dom": "~19.3.0",
-    "typescript": "~5.9.0"
+    "typescript": "~5.9.0",
+    "@types/pg": "^8"
   }
 }
