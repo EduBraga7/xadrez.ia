@@ -136,13 +136,15 @@ create table game_reviews (
 - Data API (REST): `https://ep-solitary-paper-b6r7n2tw.apirest.c-2.sa-east-1.aws.neon.tech/neondb/rest/v1`
 - Migração aplicada: `db/migrations/0001_init.sql` (9 tabelas, todas com RLS). Em `user_id`, o padrão é `auth.user_id()`.
 
-## 4. Login: Better Auth em apps/api (decisão de 04/12/2026)
+## 4. Login: Better Auth no site (decisão de 04/12/2026)
 O Neon Auth ainda não suporta apps React Native (usa cookies HTTP-only do navegador). Por isso o login roda
-numa API própria na Vercel (`apps/api`, projeto `xadrez-ia-api`) com Better Auth:
+nas rotas de API do próprio site (`apps/web/app/api`, projeto `xadrez-ia-web` na Vercel) com Better Auth.
+Até 04/12/2026 ficava num projeto separado (`apps/api`, `xadrez-ia-api`):
 - Usuários e sessões ficam no Neon, no esquema `better_auth` (fora do `public` exposto pela Data API).
 - Rotas em `/api/auth/*`. O app usa `@better-auth/expo` e guarda a sessão no SecureStore.
 - O app pega um JWT (ES256, 1 h, `aud = xadrez-ia`) em `/api/auth/token` e chama a Data API com ele.
-- A Data API valida pelo JWKS `https://xadrez-ia-api.vercel.app/api/auth/jwks`, e o RLS usa o `sub`.
+- A Data API valida pelo JWKS `https://xadrez-ia-web.vercel.app/api/auth/jwks`, e o RLS usa o `sub`.
+  O JWKS antigo (`xadrez-ia-api`) continua cadastrado no Neon até o projeto antigo ser apagado; as chaves são as mesmas.
 - O Neon Auth provisionado antes não é usado.
 
 ## 5. Próximos passos

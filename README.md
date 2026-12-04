@@ -61,9 +61,10 @@ flowchart LR
     UI --> Store[(AsyncStorage<br/>progresso, partidas)]
     Engine -- fatos verificados --> Coach[Cliente do coach]
   end
-  Coach -- modo servidor --> Vercel[Função na Vercel<br/>validação + rate limit]
-  Coach -- modo direto --> Gemini[Gemini API]
-  Vercel --> LLM[Claude ou Gemini]
+  Coach -- padrão --> Site[Site Next.js na Vercel<br/>login + /api/coach]
+  Coach -- chave própria --> Gemini[Gemini API]
+  Site --> Gemini
+  Site --> Neon[(Neon Postgres<br/>usuários e sincronização)]
 ```
 
 ```
@@ -79,7 +80,7 @@ apps/mobile/src/
 ├── progress/     meta diária, sequência e repetição espaçada
 └── components/   tabuleiro, peças, barra de avaliação, cartão do coach
 apps/mobile/scripts/  geração do motor e dos puzzles
-apps/api/         login (Better Auth na Vercel, usuários no Neon)
+apps/web/         site em Next.js: landing, jogo em /jogar e a API (login em /api/auth, coach em /api/coach)
 db/migrations/    esquema do banco (Neon Postgres)
 ```
 
