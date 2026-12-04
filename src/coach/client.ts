@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { DEFAULT_GEMINI_MODEL, geminiClient } from '../../server/src/gemini';
 import { SYSTEM_PROMPT, buildUserPrompt } from '../../server/src/prompt';
 import { parseFacts } from '../../server/src/validate';
-import type { MoveFacts, PositionFacts } from './facts';
+import type { GameSummaryFacts, MoveFacts, PositionFacts } from './facts';
 
 /**
  * mode 'server' (padrão): fala com o servidor do coach (url + token).
@@ -14,11 +14,22 @@ const KEY = 'xadrez.coach.config.v1';
 
 /** Valores de build (EXPO_PUBLIC_*) servem de padrão; a tela de configuração sobrescreve. */
 export async function loadConfig(): Promise<CoachConfig> {
-  const base = { url: process.env.EXPO_PUBLIC_COACH_URL ?? '', token: process.env.EXPO_PUBLIC_COACH_TOKEN ?? '' };
+  // Chave do Gemini embutida no build (arquivo .env.local, fora do git): o coach funciona sem configurar nada.
+  const builtInKey = (process.env.EXPO_PUBLIC_GEMINI_KEY ?? '').trim();
+  const base: CoachConfig = {
+    url: process.env.EXPO_PUBLIC_COACH_URL ?? '',
+    token: process.env.EXPO_PUBLIC_COACH_TOKEN ?? '',
+    ...(builtInKey ? { mode: 'gemini' as const, geminiKey: builtInKey } : {}),
+  };
+  let saved: Partial<CoachConfig> = {};
   try {
     const raw = await AsyncStorage.getItem(KEY);
-    return raw ? { ...base, ...JSON.parse(raw) } : base;
-  } catch { return base; }
+    if (raw) saved = JSON.parse(raw);
+  } catch { /* usa o padrão */ }
+  const cfg = { ...base, ...saved };
+  // Uma chave vazia salva na tela de ajustes não apaga a embutida.
+  if (!(cfg.geminiKey ?? '').trim() && builtInKey) cfg.geminiKey = builtInKey;
+  return cfg;
 }
 
 export const saveConfig = (c: CoachConfig) => AsyncStorage.setItem(KEY, JSON.stringify(c)).catch(() => {});
@@ -75,7 +86,7 @@ async function pingGemini(cfg: CoachConfig, fetchFn: FetchLike) {
   if (!r.ok) throw geminiError(r.status);
 }
 
-async function askGemini(facts: MoveFacts | PositionFacts, cfg: CoachConfig, fetchFn: FetchLike): Promise<string> {
+async function askGemini(facts: MoveFacts | PositionFacts | GameSummaryFacts, cfg: CoachConfig, fetchFn: FetchLike): Promise<string> {
   if (!configured(cfg)) throw new CoachError('Cole a chave do Gemini em Configurar coach.');
   const parsed = parseFacts(facts);
   if (!parsed.ok) throw new CoachError('Não consegui montar a pergunta para o coach.');
@@ -102,7 +113,7 @@ export async function pingCoach(cfg: CoachConfig, fetchFn: FetchLike = fetch as 
   await call(cfg, 'GET', undefined, fetchFn);
 }
 
-export async function askCoach(facts: MoveFacts | PositionFacts, cfg: CoachConfig, fetchFn: FetchLike = fetch as unknown as FetchLike): Promise<string> {
+export async function askCoach(facts: MoveFacts | PositionFacts | GameSummaryFacts, cfg: CoachConfig, fetchFn: FetchLike = fetch as unknown as FetchLike): Promise<string> {
   if (cfg.mode === 'gemini') return askGemini(facts, cfg, fetchFn);
   const data = await call(cfg, 'POST', facts, fetchFn);
   if (data.refused || !data.text) throw new CoachError('O coach não pôde responder a essa posição.');

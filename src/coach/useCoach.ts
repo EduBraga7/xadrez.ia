@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { CoachError, askCoach, loadConfig } from './client';
-import type { MoveFacts, PositionFacts } from './facts';
+import type { GameSummaryFacts, MoveFacts, PositionFacts } from './facts';
 
 export type CoachState = { loading: boolean; text: string | null; error: string | null };
 
@@ -9,7 +9,7 @@ export function useCoach() {
   const [state, setState] = useState<CoachState>({ loading: false, text: null, error: null });
   const [answers, setAnswers] = useState<Record<string, string>>({});
 
-  const ask = useCallback(async (key: string, facts: MoveFacts | PositionFacts) => {
+  const ask = useCallback(async (key: string, facts: MoveFacts | PositionFacts | GameSummaryFacts) => {
     setState({ loading: true, text: null, error: null });
     try {
       const text = await askCoach(facts, await loadConfig());

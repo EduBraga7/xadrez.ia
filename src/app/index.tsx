@@ -10,7 +10,7 @@ export default function Index() {
         router.push(
           c.mode === 'local'
             ? { pathname: '/game', params: { mode: 'local' } }
-            : { pathname: '/game', params: { mode: 'computer', level: String(c.levelId), color: c.playerColor, time: c.timeId ?? 'none' } },
+            : { pathname: '/game', params: { mode: 'computer', level: String(c.levelId), color: c.playerColor, time: c.timeId ?? 'none', ...(c.adaptive ? { adaptive: '1' } : {}) } },
         )
       }
       onOpen={(r) => {

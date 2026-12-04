@@ -156,3 +156,25 @@ describe('adaptador Gemini', () => {
     expect((await handleCoach(req(REVIEW), { client: c, token: 's3gredo' })).status).toBe(503);
   });
 });
+
+describe('resumo da partida', () => {
+  const SUMMARY = {
+    task: 'game_summary', fen: START, player: 'w', result: 'loss', accuracy: 71.4,
+    counts: { inaccuracy: 2, mistake: 1, blunder: 1 },
+    moments: [{ moveNo: 12, san: 'Nxe5', cls: 'blunder', bestSan: 'Be2', tag: 'Peça solta' }],
+  };
+  test('aceita e monta o prompt com os momentos', () => {
+    const r = parseFacts(SUMMARY);
+    expect(r.ok).toBe(true);
+    const p = buildUserPrompt((r as any).facts);
+    expect(p).toContain('perdeu');
+    expect(p).toContain('Lance 12: jogou Nxe5');
+    expect(p).toContain('o melhor era Be2');
+  });
+  test.each([
+    ['resultado inválido', { ...SUMMARY, result: 'x' }],
+    ['momentos demais', { ...SUMMARY, moments: Array(4).fill(SUMMARY.moments[0]) }],
+    ['lance inválido', { ...SUMMARY, moments: [{ ...SUMMARY.moments[0], san: '<script>' }] }],
+    ['sem contagem', { ...SUMMARY, counts: undefined }],
+  ])('rejeita: %s', (_n, body) => expect(parseFacts(body).ok).toBe(false));
+});

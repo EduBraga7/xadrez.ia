@@ -37,5 +37,23 @@ export function parseFacts(body: unknown): { ok: true; facts: Facts } | { ok: fa
     if (!ok) return { ok: false, error: 'Dados da posição inválidos.' };
     return { ok: true, facts: { task: 'position', fen: b.fen, asking: b.asking, question: b.question, bestSan: b.bestSan, lineSan: line, evalPawns: b.evalPawns } };
   }
+  if (b.task === 'game_summary') {
+    const c = b.counts;
+    const countsOk = c && typeof c === 'object' && num(c.inaccuracy, 0, 300) && num(c.mistake, 0, 300) && num(c.blunder, 0, 300);
+    const ms = b.moments;
+    const momentsOk = Array.isArray(ms) && ms.length <= 3 && ms.every((m: any) =>
+      m && num(m.moveNo, 1, 500) && Number.isInteger(m.moveNo) && isSan(m.san) && CLS.includes(m.cls) && optSan(m.bestSan) &&
+      (m.tag === undefined || (typeof m.tag === 'string' && m.tag.length <= 40)));
+    const ok = color(b.player) && ['win', 'loss', 'draw'].includes(b.result) && num(b.accuracy, 0, 100) && countsOk && momentsOk;
+    if (!ok) return { ok: false, error: 'Dados da partida inválidos.' };
+    return {
+      ok: true,
+      facts: {
+        task: 'game_summary', fen: b.fen, player: b.player, result: b.result, accuracy: b.accuracy,
+        counts: { inaccuracy: c.inaccuracy, mistake: c.mistake, blunder: c.blunder },
+        moments: ms.map((m: any) => ({ moveNo: m.moveNo, san: m.san, cls: m.cls, bestSan: m.bestSan, tag: m.tag })),
+      },
+    };
+  }
   return { ok: false, error: 'Tarefa desconhecida.' };
 }

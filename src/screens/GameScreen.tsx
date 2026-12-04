@@ -9,13 +9,15 @@ import { EvalBar } from '../components/EvalBar';
 import { Game, PieceSymbol, PromotionPiece, Square } from '../chess/game';
 import { useEngine } from '../engine/EngineProvider';
 import { LEVELS, levelSearch } from '../engine/levels';
+import { AdaptiveState, applyResult, levelForRating, loadAdaptive, saveAdaptive } from '../engine/adaptive';
+import { analyzeGame } from '../analysis/analyze';
 import { Score, parseUciMove } from '../engine/uci';
 import { CoachCard } from '../components/CoachCard';
-import { nullMoveFen, positionFacts } from '../coach/facts';
+import { gameSummaryFacts, nullMoveFen, positionFacts } from '../coach/facts';
 import { useCoach } from '../coach/useCoach';
 import { Clocks, addIncrement, findTimeControl, formatClock, initialClocks, tick, timeoutResult } from '../chess/clock';
 import { newGameId, playedGameInfo } from '../analysis/saved';
-import { removeGame, saveGame } from '../analysis/storage';
+import { removeGame, saveGame, saveReview } from '../analysis/storage';
 import { useProgress } from '../progress/ProgressProvider';
 import { useSettings } from '../settings/SettingsProvider';
 import { Icon, IconBtn } from '../ui';
@@ -88,7 +90,19 @@ export function GameScreen({ config, onExit }: { config: GameConfig; onExit: () 
   const insets = useSafeAreaInsets();
   const vsComputer = config.mode === 'computer';
   const playerColor = config.mode === 'computer' ? config.playerColor : null;
-  const level = config.mode === 'computer' ? LEVELS.find((l) => l.id === config.levelId)! : null;
+  const adaptive = config.mode === 'computer' && !!config.adaptive;
+  // Bot adaptativo: o nível vem do rating salvo (carregado ao abrir a tela).
+  const [adaptiveState, setAdaptiveState] = useState<AdaptiveState | null>(null);
+  const [ratingChange, setRatingChange] = useState<{ from: number; to: number } | null>(null);
+  // O nível fica fixo durante a partida; só muda em "Novo".
+  const [adaptiveRating, setAdaptiveRating] = useState<number | null>(null);
+  useEffect(() => {
+    if (adaptive) loadAdaptive().then((s) => { setAdaptiveState(s); setAdaptiveRating(s.rating); });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const level = config.mode !== 'computer' ? null
+    : adaptive ? levelForRating(adaptiveRating ?? 600)
+    : LEVELS.find((l) => l.id === config.levelId)!;
+  const [summaryBusy, setSummaryBusy] = useState(false);
 
   const game = useMemo(() => new Game(config.mode === 'computer' ? config.startFen : undefined), []); // eslint-disable-line react-hooks/exhaustive-deps
   const { finishGame } = useProgress();
@@ -182,8 +196,38 @@ export function GameScreen({ config, onExit }: { config: GameConfig; onExit: () 
 
   // Conta a partida terminada contra o computador na meta do dia (uma vez por partida).
   useEffect(() => {
-    if (over && vsComputer && !counted.current) { counted.current = true; finishGame(); }
+    if (over && vsComputer && !counted.current) {
+      counted.current = true;
+      finishGame();
+      if (adaptive && adaptiveState && game.history.length >= 2) {
+        const r = playerResult();
+        const next = applyResult(adaptiveState, r === 'win' ? 1 : r === 'draw' ? 0.5 : 0);
+        // Acontece uma vez por partida (protegido por `counted`).
+        setAdaptiveState(next); // eslint-disable-line react-hooks/set-state-in-effect
+        saveAdaptive(next);
+        setRatingChange(
+{ from: adaptiveState.rating, to: next.rating });
+      }
+    }
   }, [over]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** Resultado do ponto de vista do jogador (só faz sentido com a partida terminada). */
+  function playerResult(): 'win' | 'loss' | 'draw' {
+    if (timeout) return timeout === playerColor ? 'loss' : 'win';
+    const st = game.status;
+    if (st.kind === 'checkmate') return st.winner === playerColor ? 'win' : 'loss';
+    return 'draw';
+  }
+
+  function currentPgn() {
+    return game.pgn({
+      Event: 'Partida no Xadrez IA', Site: 'Xadrez IA', Date: today(),
+      White: playerColor === 'b' ? level!.name : playerColor === 'w' ? 'Você' : 'Brancas',
+      Black: playerColor === 'w' ? level!.name : playerColor === 'b' ? 'Você' : 'Pretas',
+      Result: timeout ? timeoutResult(timeout) : game.result,
+      ...(tc ? { TimeControl: `${tc.base}+${tc.inc}` } : {}),
+    });
+  }
 
   // Salva a partida no celular a cada lance (e remove se voltou ao início).
   useEffect(() => {
@@ -191,13 +235,7 @@ export function GameScreen({ config, onExit }: { config: GameConfig; onExit: () 
       if (saved.current) { saved.current = false; removeGame(gameId.current); }
       return;
     }
-    const pgn = game.pgn({
-      Event: 'Partida no Xadrez IA', Site: 'Xadrez IA', Date: today(),
-      White: playerColor === 'b' ? level!.name : playerColor === 'w' ? 'Você' : 'Brancas',
-      Black: playerColor === 'w' ? level!.name : playerColor === 'b' ? 'Você' : 'Pretas',
-      Result: timeout ? timeoutResult(timeout) : game.result,
-      ...(tc ? { TimeControl: `${tc.base}+${tc.inc}` } : {}),
-    });
+    const pgn = currentPgn();
     const info = playedGameInfo(pgn, gameId.current, playerColor);
     if (info) { saved.current = true; saveGame(info); }
   }, [fen, timeout]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -205,6 +243,7 @@ export function GameScreen({ config, onExit }: { config: GameConfig; onExit: () 
   // Lance do computador.
   useEffect(() => {
     if (!vsComputer || !engine || over || humanTurn || !level) return;
+    if (adaptive && adaptiveRating === null) return; // espera o rating carregar
     const ver = version.current;
     const { go, opts } = levelSearch(level);
     engine.search(fen, go, opts).then((r) => {
@@ -216,7 +255,7 @@ export function GameScreen({ config, onExit }: { config: GameConfig; onExit: () 
       version.current++;
       rerender();
     });
-  }, [fen, engine]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [fen, engine, adaptiveRating]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Avaliação da posição (barra), feita quando é a vez do jogador.
   useEffect(() => {
@@ -278,6 +317,9 @@ export function GameScreen({ config, onExit }: { config: GameConfig; onExit: () 
     saved.current = false;
     counted.current = false;
     setTimeoutLoser(null);
+    setRatingChange(null);
+    if (adaptiveState) setAdaptiveRating(adaptiveState.rating);
+    coach.clear();
     if (tc) setClocksBoth(initialClocks(tc));
     while (game.undo()) { /* limpa */ }
     setScore(null);
@@ -312,6 +354,32 @@ export function GameScreen({ config, onExit }: { config: GameConfig; onExit: () 
     }
   }
 
+  /** Analisa a partida com o motor e pede ao coach um resumo com os momentos decisivos. */
+  async function askSummary() {
+    if (!engine || !over || !playerColor) return;
+    const ver = version.current;
+    setSummaryBusy(true);
+    coach.clear();
+    try {
+      const review = await analyzeGame(
+        currentPgn(),
+        async (f) => {
+          const r = await engine.search(f, 'depth 10 movetime 250', { 'Skill Level': 20 });
+          return { score: r.score, bestMove: r.bestMove };
+        },
+        undefined,
+        () => ver !== version.current,
+      );
+      if (!review || ver !== version.current) return;
+      saveReview(gameId.current, review);
+      await coach.ask(`${gameId.current}:summary`, gameSummaryFacts(review, playerColor, playerResult(), game.fen));
+    } catch {
+      coach.show('Não consegui analisar a partida agora.');
+    } finally {
+      setSummaryBusy(false);
+    }
+  }
+
   const sans = game.history.map((m) => m.san);
   const pairs: string[] = [];
   for (let i = 0; i < sans.length; i += 2) pairs.push(`${i / 2 + 1}. ${sans[i]} ${sans[i + 1] ?? ''}`);
@@ -324,7 +392,7 @@ export function GameScreen({ config, onExit }: { config: GameConfig; onExit: () 
   const topColor: 'w' | 'b' = flipped ? 'w' : 'b';
   const sideName = (c: 'w' | 'b') =>
     vsComputer ? (c === playerColor ? 'Você' : level!.name) : c === 'w' ? 'Brancas' : 'Pretas';
-  const sideSub = (c: 'w' | 'b') => (vsComputer && c !== playerColor ? `Computador · ~${level!.approxElo}` : undefined);
+  const sideSub = (c: 'w' | 'b') => (vsComputer && c !== playerColor ? (adaptive ? `Nível ${level!.approxElo}` : `Computador · ~${level!.approxElo}`) : undefined);
 
   const statusMsg = thinking
     ? `${level!.name} está pensando…`
@@ -380,12 +448,22 @@ export function GameScreen({ config, onExit }: { config: GameConfig; onExit: () 
         <View style={[styles.status, opponentMoved && !over && styles.statusOpp, over && styles.statusEnd]}>
           <Text style={styles.statusText}>{statusMsg}</Text>
         </View>
+        {ratingChange && (
+          <Text style={[styles.rating, { color: ratingChange.to >= ratingChange.from ? C.green : C.amber }]}>
+            {ratingChange.to > ratingChange.from ? 'O bot ficou mais forte' : ratingChange.to < ratingChange.from ? 'O bot ficou mais fraco' : 'O bot manteve o nível'}: {ratingChange.from} → {ratingChange.to}
+          </Text>
+        )}
+        {vsComputer && over && total >= 4 && (
+          <View style={{ width: boardSize, paddingHorizontal: 12, marginTop: 10 }}>
+            <IconBtn icon="spark" label={summaryBusy ? 'Analisando…' : 'Resumo do coach'} tone="green" disabled={summaryBusy || coach.loading} onPress={askSummary} />
+          </View>
+        )}
 
         <View style={[styles.actions, { width: boardSize }]}>
           {vsComputer && <IconBtn icon="bulb" label={hintBusy ? '…' : 'Dica'} tone="blue" disabled={!humanTurn || over || hintBusy} onPress={askHint} />}
           {vsComputer && <IconBtn icon="cap" label={coachBusy ? '…' : 'Por quê?'} tone="green" disabled={!humanTurn || over || coachBusy} onPress={() => askCoachAbout('best')} />}
           {vsComputer && <IconBtn icon="alert" label="Ameaças?" disabled={!humanTurn || over || coachBusy} onPress={() => askCoachAbout('threat')} />}
-          <IconBtn icon="undo" label="Desfazer" disabled={!!tc} onPress={undo} />
+          <IconBtn icon="undo" label="Desfazer" disabled={!!tc || adaptive} onPress={undo} />
           <IconBtn icon="flip" label="Girar" onPress={() => setFlipped((f) => !f)} />
           <IconBtn icon="plus" label="Novo" onPress={newGame} />
         </View>
@@ -441,6 +519,7 @@ const styles = StyleSheet.create({
   statusOpp: { backgroundColor: '#4a3a1c' },
   statusEnd: { backgroundColor: '#2f4a3a' },
   statusText: { color: C.text, fontWeight: '600', fontSize: 14 },
+  rating: { marginTop: 6, fontWeight: '700', fontSize: 13 },
   actions: { flexDirection: 'row', gap: 6, marginTop: 12, paddingHorizontal: 8 },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12, paddingHorizontal: 12, justifyContent: 'center' },
   pill: { paddingVertical: 6, paddingHorizontal: 12, borderRadius: 999, backgroundColor: C.card, borderWidth: 1, borderColor: C.line },

@@ -1,5 +1,5 @@
 import { Chess } from 'chess.js';
-import type { MoveReview } from '../analysis/analyze';
+import type { GameReview, MoveReview } from '../analysis/analyze';
 import type { Score } from '../engine/uci';
 
 /** Fatos enviados ao servidor do coach (espelha server/src/prompt.ts). */
@@ -26,6 +26,41 @@ export type PositionFacts = {
   lineSan?: string[];
   evalPawns: number;
 };
+
+export type GameSummaryFacts = {
+  task: 'game_summary';
+  fen: string;
+  player: 'w' | 'b';
+  result: 'win' | 'loss' | 'draw';
+  accuracy: number;
+  counts: { inaccuracy: number; mistake: number; blunder: number };
+  moments: { moveNo: number; san: string; cls: MoveReview['cls']; bestSan?: string; tag?: string }[];
+};
+
+/** Resume a partida analisada: os 3 lances do aluno que mais custaram, na ordem em que aconteceram. */
+export function gameSummaryFacts(review: GameReview, player: 'w' | 'b', result: GameSummaryFacts['result'], finalFen: string): GameSummaryFacts {
+  const bad = review.moves
+    .filter((m) => m.color === player && (m.cls === 'inaccuracy' || m.cls === 'mistake' || m.cls === 'blunder'))
+    .sort((a, b) => b.loss - a.loss)
+    .slice(0, 3)
+    .sort((a, b) => a.ply - b.ply);
+  const c = review.counts[player];
+  return {
+    task: 'game_summary',
+    fen: finalFen,
+    player,
+    result,
+    accuracy: Math.round(review.accuracy[player] * 10) / 10,
+    counts: { inaccuracy: c.inaccuracy, mistake: c.mistake, blunder: c.blunder },
+    moments: bad.map((m) => ({
+      moveNo: Math.ceil(m.ply / 2),
+      san: m.san,
+      cls: m.cls,
+      bestSan: m.bestUci && m.cls !== 'best' ? uciToSan(m.fenBefore, [m.bestUci])[0] : undefined,
+      tag: m.tag,
+    })),
+  };
+}
 
 /** Converte uma sequência de lances UCI em SAN, parando no primeiro lance ilegal. */
 export function uciToSan(fen: string, ucis: string[], max = 6): string[] {

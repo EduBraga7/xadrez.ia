@@ -31,6 +31,18 @@ export type Facts =
       bestSan?: string;
       lineSan?: string[];
       evalPawns: number;
+    }
+  | {
+      task: 'game_summary';
+      /** Posição final da partida. */
+      fen: string;
+      player: 'w' | 'b';
+      result: 'win' | 'loss' | 'draw';
+      /** Precisão do aluno (0–100). */
+      accuracy: number;
+      counts: { inaccuracy: number; mistake: number; blunder: number };
+      /** Piores lances do aluno (até 3), em ordem da partida. */
+      moments: { moveNo: number; san: string; cls: Cls; bestSan?: string; tag?: string }[];
     };
 
 const CLS_PT: Record<Cls, string> = {
@@ -40,7 +52,7 @@ const CLS_PT: Record<Cls, string> = {
 export const SYSTEM_PROMPT = `Você é um treinador de xadrez paciente e claro, falando com um iniciante (cerca de 600 de rating) em português do Brasil.
 
 Regras:
-- Responda em 2 a 4 frases curtas, sem jargão. Se usar um termo (garfo, cravada, peça solta), explique em poucas palavras.
+- Responda em 2 a 4 frases curtas (no resumo de uma partida inteira, até 6), sem jargão. Se usar um termo (garfo, cravada, peça solta), explique em poucas palavras.
 - Use SOMENTE os fatos fornecidos (posição, lances e avaliações do motor Stockfish). Nunca invente variantes, ameaças ou lances que não estejam nos dados. Se os dados não bastam para explicar o motivo, diga isso com honestidade.
 - Avaliações estão em peões, da perspectiva das brancas (positivo = brancas melhor).
 - Cite lances em notação algébrica (ex.: Cf3) e, quando útil, diga em qual casa está cada peça mencionada.
@@ -72,6 +84,23 @@ export function buildUserPrompt(f: Facts): string {
     if (f.replySan) lines.push(`Depois do lance jogado, a melhor resposta do adversário é ${f.replySan}.`);
     if (f.tag) lines.push(`Padrão detectado: ${f.tag}.`);
     lines.push('', 'Explique ao aluno, de forma simples, por que esse lance foi assim e o que ele deveria ter pensado.');
+    return lines.join('\n');
+  }
+  if (f.task === 'game_summary') {
+    const res = { win: 'venceu', loss: 'perdeu', draw: 'empatou' }[f.result];
+    const lines = [
+      `O aluno jogou de ${side(f.player)} contra o computador e ${res}. Precisão: ${Math.round(f.accuracy)}%.`,
+      `Imprecisões: ${f.counts.inaccuracy}; erros: ${f.counts.mistake}; erros graves: ${f.counts.blunder}.`,
+      '',
+      `Posição final:\n${board}`,
+    ];
+    if (f.moments.length) {
+      lines.push('', 'Momentos decisivos (lances do aluno):');
+      for (const m of f.moments) {
+        lines.push(`- Lance ${m.moveNo}: jogou ${m.san}, ${CLS_PT[m.cls]}${m.bestSan ? `; o melhor era ${m.bestSan}` : ''}${m.tag ? ` (${m.tag})` : ''}.`);
+      }
+    } else lines.push('', 'O aluno não cometeu erros sérios nesta partida.');
+    lines.push('', 'Faça um resumo curto da partida: diga qual foi o momento decisivo e dê no máximo 3 lições práticas para a próxima partida. Use até 6 frases.');
     return lines.join('\n');
   }
   const lines = [`Posição atual:\n${board}`, '', `O aluno joga de ${side(f.asking)}. Avaliação do motor: ${pawns(f.evalPawns)}.`];

@@ -1,4 +1,6 @@
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { AdaptiveState, loadAdaptive } from '../engine/adaptive';
 import { ScrollView, StyleSheet, Text, View, Pressable } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Btn, Card, ColorDot, Icon, LogoTile } from '../ui';
@@ -16,7 +18,7 @@ import { TIME_CONTROLS } from '../chess/clock';
 export type GameConfig =
   | { mode: 'local' }
   /** `startFen`/`title`: partida de treino (ex.: finais) a partir de uma posição. */
-  | { mode: 'computer'; levelId: number; playerColor: Color; startFen?: string; title?: string; /** Controle de tempo (ids em chess/clock.ts). */ timeId?: string };
+  | { mode: 'computer'; levelId: number; playerColor: Color; startFen?: string; title?: string; /** Controle de tempo (ids em chess/clock.ts). */ timeId?: string; /** Bot adaptativo: o nível segue o seu desempenho. */ adaptive?: boolean };
 
 export type Route = { lesson: string } | 'lessons' | 'analysis' | 'settings' | 'mistakes' | 'prefs' | 'endgames' | 'openings' | { puzzles: string };
 
@@ -50,6 +52,8 @@ export function MenuScreen({ onStart, onOpen }: { onStart: (c: GameConfig) => vo
   const [color, setColor] = useState<Color>('w');
   const [timeId, setTimeId] = useState('none');
   const engine = useEngine();
+  const [adaptive, setAdaptive] = useState<AdaptiveState | null>(null);
+  useFocusEffect(useCallback(() => { loadAdaptive().then(setAdaptive); }, []));
 
   return (
     <ScrollView style={{ backgroundColor: C.bg }} contentContainerStyle={[styles.container, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 24 }]}>
@@ -124,6 +128,23 @@ export function MenuScreen({ onStart, onOpen }: { onStart: (c: GameConfig) => vo
           onPress={() => onStart({ mode: 'computer', levelId, playerColor: color, timeId })}
         />
         {engine.status === 'error' && <Text style={styles.error}>{engine.message}</Text>}
+      </Card>
+
+      <Card>
+        <View style={styles.row}>
+          <Text style={styles.cardTitle}>Bot adaptativo</Text>
+          <Text style={styles.goalCount}>{adaptive?.rating ?? '…'}</Text>
+        </View>
+        <Text style={styles.cardSub}>
+          {adaptive && adaptive.games > 0
+            ? `Fica mais forte quando você vence e mais fraco quando perde. ${adaptive.wins}V · ${adaptive.draws}E · ${adaptive.losses}D`
+            : 'Fica mais forte quando você vence e mais fraco quando perde, até achar o seu nível.'}
+        </Text>
+        <Btn
+          label={engine.status === 'ready' ? `Jogar de ${color === 'w' ? 'brancas' : 'pretas'}` : 'Carregando motor…'}
+          disabled={engine.status !== 'ready'}
+          onPress={() => onStart({ mode: 'computer', levelId: 0, playerColor: color, adaptive: true })}
+        />
       </Card>
 
       <View style={styles.grid}>
