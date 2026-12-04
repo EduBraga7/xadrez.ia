@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { authClient } from '../auth/client';
 import { useProgress } from '../progress/ProgressProvider';
@@ -38,11 +38,32 @@ export function AccountScreen({ onBack }: { onBack: () => void }) {
         : await authClient.signUp.email({ email: email.trim(), password, name: name.trim() || email.trim().split('@')[0] });
       if (r.error) { setMsg(r.error.message ?? 'Não foi possível entrar.'); setBusy(false); return; }
       setPassword('');
-      await sync(); // primeira sincronização: envia o que já está neste aparelho
+      setBusy(false); // a sincronização roda quando a sessão aparece (efeito acima)
     } catch {
       setMsg('Sem conexão com o servidor.'); setBusy(false);
     }
   }
+
+  async function google() {
+    setBusy(true); setMsg('');
+    try {
+      // No celular a volta é pelo link xadrez://account; no site, a própria página.
+      const callbackURL = Platform.OS === 'web' ? window.location.href : '/account';
+      const r = await authClient.signIn.social({ provider: 'google', callbackURL });
+      if (r?.error) setMsg(r.error.message ?? 'Não foi possível entrar com o Google.');
+    } catch {
+      setMsg('Não foi possível abrir o login do Google.');
+    } finally { setBusy(false); }
+  }
+
+  // Primeira sincronização depois de entrar (com e-mail ou Google).
+  const wasIn = useRef<boolean | null>(null);
+  useEffect(() => {
+    if (isPending) return;
+    const now = !!session;
+    if (wasIn.current === false && now) sync();
+    wasIn.current = now;
+  }, [session, isPending]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function signOut() {
     setBusy(true);
@@ -68,6 +89,11 @@ export function AccountScreen({ onBack }: { onBack: () => void }) {
           <Text style={styles.help}>
             Crie uma conta para guardar seu progresso na nuvem e usar os mesmos dados no site. O que já está neste aparelho é enviado no primeiro login.
           </Text>
+          <Pressable onPress={google} disabled={busy} style={({ pressed }) => [styles.google, (pressed || busy) && { opacity: 0.7 }]}>
+            <View style={styles.gMark}><Text style={styles.gLetter}>G</Text></View>
+            <Text style={styles.gText}>Entrar com Google</Text>
+          </Pressable>
+          <Text style={styles.or}>ou com e-mail</Text>
           {mode === 'up' && (
             <>
               <Text style={styles.label}>Nome</Text>
@@ -99,4 +125,9 @@ const styles = StyleSheet.create({
   label: { color: C.muted, fontWeight: '700', marginTop: 6 },
   input: { backgroundColor: C.card, color: C.text, borderRadius: R.sm, padding: 12 },
   msg: { color: C.text, marginTop: 4 },
+  google: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, backgroundColor: '#fff', borderRadius: R.md, paddingVertical: 12, marginTop: 6 },
+  gMark: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: '#4285F4', alignItems: 'center', justifyContent: 'center' },
+  gLetter: { color: '#4285F4', fontWeight: '900', fontSize: 13, lineHeight: 16 },
+  gText: { color: '#1f1f1f', fontWeight: '700', fontSize: 15 },
+  or: { color: C.muted, textAlign: 'center', marginTop: 4 },
 });

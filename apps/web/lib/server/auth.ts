@@ -22,6 +22,12 @@ export const auth = betterAuth({
     schemaName: 'better_auth',
   },
   emailAndPassword: { enabled: true, minPasswordLength: 8 },
+  // Entrar com Google: só liga quando as credenciais do Google Cloud estão na Vercel.
+  socialProviders: process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
+    ? { google: { clientId: process.env.GOOGLE_CLIENT_ID, clientSecret: process.env.GOOGLE_CLIENT_SECRET, prompt: 'select_account' } }
+    : {},
+  // Mesmo e-mail com senha e com Google vira uma conta só (o Google confirma o e-mail).
+  account: { accountLinking: { enabled: true, trustedProviders: ['google'] } },
   trustedOrigins: [
     'xadrez://',
     ...(process.env.NODE_ENV === 'development' ? ['exp://', 'exp://**', 'http://localhost:8081'] : []),
