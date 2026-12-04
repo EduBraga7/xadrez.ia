@@ -45,3 +45,8 @@ apps/mobile/src/engine/engineAssets.generated.ts
 
 # APKs gerados localmente
 *.apk
+
+# Motor web copiado do pacote stockfish
+apps/mobile/public/engine/
+apps/mobile/dist-web/
+apps/web/public/jogar/

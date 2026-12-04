@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useAppWidth } from '../useAppWidth';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Move } from 'chess.js';
 import { Board } from '../components/Board';
@@ -128,7 +129,7 @@ export function GameScreen({ config, onExit }: { config: GameConfig; onExit: () 
   const version = useRef(0);
   const coach = useCoach();
   const [coachBusy, setCoachBusy] = useState(false);
-  const { width } = useWindowDimensions();
+  const { width } = useAppWidth();
   const boardSize = Math.min(width, 520);
   // null = jogo ao vivo; número = revendo a posição após esse lance (0 = início).
   const [viewPly, setViewPly] = useState<number | null>(null);

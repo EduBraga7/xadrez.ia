@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { Alert, Pressable, ScrollView, Share, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { describeBackup, parseBackup } from '../backup/backup';
+import { confirmAction, shareText } from '../dialog';
 import { exportBackup, restoreBackup } from '../backup/storage';
 import { useSettings } from '../settings/SettingsProvider';
 import { BOARD_THEMES, ThemeId } from '../settings/settings';
@@ -17,7 +18,7 @@ export function PrefsScreen({ onBack, onOpenCoach, onOpenAccount }: { onBack: ()
   async function doExport() {
     try {
       const json = await exportBackup();
-      await Share.share({ title: 'Backup do Xadrez IA', message: json });
+      if ((await shareText('Backup do Xadrez IA', json)) === 'copied') setMsg('Backup copiado para a área de transferência.');
     } catch (e: any) {
       setMsg(`Não consegui compartilhar o backup: ${e?.message ?? 'erro desconhecido'}`);
     }
@@ -27,19 +28,13 @@ export function PrefsScreen({ onBack, onOpenCoach, onOpenAccount }: { onBack: ()
     const r = parseBackup(text);
     if (!r.ok) { setMsg(r.error); return; }
     const when = r.createdAt ? ` de ${new Date(r.createdAt).toLocaleDateString('pt-BR')}` : '';
-    Alert.alert('Restaurar backup?', `Backup${when}: ${describeBackup(r.data)}.\n\nIsso SUBSTITUI o progresso e as partidas atuais deste aparelho.`, [
-      { text: 'Cancelar', style: 'cancel' },
-      {
-        text: 'Restaurar', style: 'destructive',
-        onPress: async () => {
-          try {
-            await restoreBackup(r.data);
-            setText('');
-            setMsg('Backup restaurado! Feche o app por completo e abra de novo para carregar os dados.');
-          } catch (e: any) { setMsg(`Falha ao restaurar: ${e?.message ?? 'erro desconhecido'}`); }
-        },
-      },
-    ]);
+    confirmAction('Restaurar backup?', `Backup${when}: ${describeBackup(r.data)}.\n\nIsso SUBSTITUI o progresso e as partidas atuais deste aparelho.`, 'Restaurar', async () => {
+      try {
+        await restoreBackup(r.data);
+        setText('');
+        setMsg('Backup restaurado! Feche o app por completo e abra de novo para carregar os dados.');
+      } catch (e: any) { setMsg(`Falha ao restaurar: ${e?.message ?? 'erro desconhecido'}`); }
+    });
   }
 
   return (

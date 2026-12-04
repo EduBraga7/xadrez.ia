@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fetchRecentGames } from '../analysis/chesscom';
 import { GameInfo, parseGames } from '../analysis/pgn';
 import { OUTCOME_LABEL, outcome } from '../analysis/saved';
 import { addGames, clearGames, loadGames, loadUser, removeGame, saveUser } from '../analysis/storage';
+import { confirmAction } from '../dialog';
 import { Btn, ScreenHeader, Icon } from '../ui';
 import { C, R } from '../theme';
 
@@ -54,17 +55,11 @@ export function AnalysisHomeScreen({ onOpen, onBack }: { onOpen: (id: string) =>
   }
 
   function confirmDelete(g: GameInfo) {
-    Alert.alert('Apagar partida?', `${g.white} × ${g.black}\nIsso também apaga a análise dela.`, [
-      { text: 'Cancelar', style: 'cancel' },
-      { text: 'Apagar', style: 'destructive', onPress: async () => setGames(await removeGame(g.id)) },
-    ]);
+    confirmAction('Apagar partida?', `${g.white} × ${g.black}\nIsso também apaga a análise dela.`, 'Apagar', async () => setGames(await removeGame(g.id)));
   }
 
   function confirmClear() {
-    Alert.alert('Apagar todas as partidas?', `${games.length} partida(s) e suas análises serão apagadas. Não dá para desfazer.`, [
-      { text: 'Cancelar', style: 'cancel' },
-      { text: 'Apagar tudo', style: 'destructive', onPress: async () => { await clearGames(); setGames([]); } },
-    ]);
+    confirmAction('Apagar todas as partidas?', `${games.length} partida(s) e suas análises serão apagadas. Não dá para desfazer.`, 'Apagar tudo', async () => { await clearGames(); setGames([]); });
   }
 
   return (

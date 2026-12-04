@@ -23,7 +23,7 @@ const STEPS = [
 const FAQ = [
   { q: 'É grátis?', a: 'Sim. Jogar, treinar, o curso e a análise de partidas são gratuitos.' },
   { q: 'Funciona sem internet?', a: 'Sim. O motor roda no aparelho. Só o coach de IA e a sincronização da conta precisam de conexão.' },
-  { q: 'Tem para iPhone?', a: 'Por enquanto só para Android. A versão para iOS está nos planos.' },
+  { q: 'Tem para iPhone?', a: 'O app ainda não está na App Store, mas você pode jogar pelo navegador do iPhone, com a mesma conta.' },
   { q: 'Meu progresso fica salvo?', a: 'Fica no celular e, se você criar uma conta, também na nuvem, para usar em outros aparelhos.' },
   { q: 'Como instalo o APK?', a: 'Baixe o arquivo no celular, abra e permita a instalação de fontes desconhecidas quando o Android pedir.' },
 ];
@@ -62,6 +62,7 @@ export default function Home() {
             <a href="#recursos">Recursos</a>
             <a href="#como-funciona">Como funciona</a>
             <a href="#perguntas">Perguntas</a>
+            <a href="/jogar" className="nav-cta">Jogar</a>
           </nav>
         </div>
       </header>
@@ -79,10 +80,10 @@ export default function Home() {
                 puzzles e transforme seus erros em aprendizado.
               </p>
               <div className="cta">
-                <Download big />
-                <a className="btn btn-ghost btn-big" href="#como-funciona">
-                  Como funciona
+                <a className="btn btn-primary btn-big" href="/jogar">
+                  Jogar no navegador
                 </a>
+                <Download big />
               </div>
               <ul className="ticks">
                 <li><Icon name="check" /> Grátis</li>
@@ -145,14 +146,14 @@ export default function Home() {
             <div>
               <h2>Seu progresso em qualquer lugar</h2>
               <p className="sub">
-                Crie uma conta no app e suas partidas, puzzles e o progresso do curso ficam salvos na nuvem. Troque de celular
-                sem perder nada.
+                Crie uma conta e suas partidas, puzzles e o progresso do curso ficam salvos na nuvem. Continue no navegador ou
+                em outro celular de onde parou.
               </p>
             </div>
             <ul className="ticks ticks-col">
               <li><Icon name="check" /> Sincronização com um toque</li>
               <li><Icon name="check" /> Seus dados só ficam visíveis para você</li>
-              <li><Icon name="check" /> Em breve: acompanhe tudo também pelo site</li>
+              <li><Icon name="check" /> Jogue também pelo navegador, com a mesma conta</li>
             </ul>
           </div>
         </section>
@@ -176,8 +177,11 @@ export default function Home() {
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/logo-tile.png" alt="" width={72} height={72} className="final-logo" />
             <h2>Comece a treinar hoje</h2>
-            <p className="sub">Grátis, em português e sem anúncios.</p>
-            <Download big />
+            <p className="sub">Grátis, em português e sem anúncios. No navegador ou no Android, com a mesma conta.</p>
+            <div className="cta cta-center">
+              <a className="btn btn-primary btn-big" href="/jogar">Jogar no navegador</a>
+              <Download big />
+            </div>
           </div>
         </section>
       </main>

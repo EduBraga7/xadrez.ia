@@ -1,6 +1,7 @@
 import { Chess } from 'chess.js';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useAppWidth } from '../useAppWidth';
 import { CLASS_LABEL, GameReview, MoveClass, MoveReview, analyzeGame } from '../analysis/analyze';
 import { GameInfo, replay } from '../analysis/pgn';
 import { loadGames, loadReview, saveReview } from '../analysis/storage';
@@ -19,7 +20,7 @@ const COLOR: Record<MoveClass, string> = { best: '#8fd36b', good: '#b5d99c', ina
 
 export function ReviewScreen({ gameId, onBack }: { gameId: string; onBack: () => void }) {
   const { engine, status } = useEngine();
-  const { width } = useWindowDimensions();
+  const { width } = useAppWidth();
   const insets = useSafeAreaInsets();
   const top = { paddingTop: insets.top + 8 };
   const [info, setInfo] = useState<GameInfo | null>(null);

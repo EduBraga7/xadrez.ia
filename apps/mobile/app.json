@@ -21,7 +21,12 @@
       "versionCode": 4
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/favicon.png",
+      "output": "single",
+      "bundler": "metro",
+      "name": "Xadrez IA",
+      "themeColor": "#1c1b19",
+      "backgroundColor": "#1c1b19"
     },
     "scheme": "xadrez",
     "plugins": [
@@ -55,6 +60,9 @@
         "projectId": "1d172440-4142-4c07-a49f-0f9bec30808e"
       }
     },
-    "backgroundColor": "#1c1b19"
+    "backgroundColor": "#1c1b19",
+    "experiments": {
+      "baseUrl": "/jogar"
+    }
   }
 }

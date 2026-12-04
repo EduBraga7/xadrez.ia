@@ -1,5 +1,6 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useAppWidth } from '../useAppWidth';
 import type { Color, PieceSymbol, Square } from '../chess/game';
 import { Piece } from './Piece';
 import { BOARD_THEMES } from '../settings/settings';
@@ -29,7 +30,7 @@ type Props = {
 };
 
 export function Board({ board, selected, targets, lastMove, lastMoveBy, checkSquare, arrows, hint, threats, flipped, onPressSquare }: Props) {
-  const { width } = useWindowDimensions();
+  const { width } = useAppWidth();
   const { settings } = useSettings();
   const { light: LIGHT, dark: DARK } = BOARD_THEMES[settings.theme];
   const size = Math.min(width, 520);

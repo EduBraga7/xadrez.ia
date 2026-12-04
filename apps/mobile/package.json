@@ -18,9 +18,11 @@
     "expo-updates": "~58.0.23",
     "expo-web-browser": "~58.1.0",
     "react": "19.3.0",
+    "react-dom": "19.3.0",
     "react-native": "0.88.1",
     "react-native-safe-area-context": "~5.11.1",
     "react-native-screens": "~4.30.1",
+    "react-native-web": "^0.21.4",
     "react-native-webview": "^14.0.1",
     "stockfish": "^19.0.1"
   },
@@ -43,7 +45,8 @@
     "postinstall": "node scripts/gen-engine.js",
     "gen-engine": "node scripts/gen-engine.js",
     "lint": "eslint src",
-    "update": "eas update --channel preview --message"
+    "update": "eas update --channel preview --message",
+    "export:web": "expo export -p web --output-dir dist-web"
   },
   "private": true
 }
