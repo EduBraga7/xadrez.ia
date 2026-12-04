@@ -33,7 +33,16 @@
     },
     "updates": {
       "checkAutomatically": "ON_LOAD",
-      "fallbackToCacheTimeout": 0
+      "fallbackToCacheTimeout": 0,
+      "url": "https://u.expo.dev/1d172440-4142-4c07-a49f-0f9bec30808e",
+      "requestHeaders": {
+        "expo-channel-name": "preview"
+      }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "1d172440-4142-4c07-a49f-0f9bec30808e"
+      }
     }
   }
 }
