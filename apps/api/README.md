@@ -2,7 +2,7 @@
 
 Better Auth para o app e o site. Usuários e sessões ficam no Neon (projeto `xadrez-ia`, esquema `better_auth`).
 
-- Rotas: `/api/auth/*` (`sign-up/email`, `sign-in/email`, `token`, `jwks`, ...), em `api/auth/[...all].ts`.
+- Rotas: `/api/auth/*` (`sign-up/email`, `sign-in/email`, `token`, `jwks`, ...), em `api/auth.ts` (o `vercel.json` manda `/api/auth/*` para ela).
 - O app guarda a sessão no SecureStore e pega um JWT em `/api/auth/token` para chamar a Data API do Neon.
 - A Data API valida esse JWT pelo `/api/auth/jwks`, e o RLS usa o `sub` (id do usuário).
 
