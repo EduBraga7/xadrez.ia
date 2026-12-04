@@ -25,7 +25,15 @@
     },
     "scheme": "xadrez",
     "plugins": [
-      "expo-router"
-    ]
+      "expo-router",
+      "expo-updates"
+    ],
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    }
   }
 }
