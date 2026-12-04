@@ -32,7 +32,7 @@ export const auth = betterAuth({
     bearer(),
     jwt({
       jwks: { keyPairConfig: { alg: 'ES256' } },
-      jwt: { issuer: baseURL, audience: 'xadrez-ia', expirationTime: '1h', definePayload: ({ user }) => ({ email: user.email }) },
+      jwt: { issuer: baseURL, audience: 'xadrez-ia', expirationTime: '1h', definePayload: ({ user }) => ({ email: user.email, role: 'authenticated' }) },
     }),
   ],
 });
