@@ -1,0 +1,15 @@
+# Publica uma atualização (EAS Update) sempre que houver push nesta branch.
+# O APK "preview" consulta o canal `preview`, que aponta para a branch de updates `preview`.
+name: Publicar atualização
+
+on:
+  push:
+    branches: ['ccr-2e370b8f-k1zabl']
+
+jobs:
+  publish_update:
+    name: Publicar atualização no canal preview
+    type: update
+    params:
+      branch: preview
+      message: ${{ github.event.head_commit.message || 'atualização automática' }}
