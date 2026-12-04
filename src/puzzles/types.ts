@@ -10,4 +10,6 @@ export type Puzzle = {
   solution: string[];
   /** Mate em 1: todos os lances que dão mate valem. */
   accept?: string[];
+  /** Texto no lugar de "X jogam e ganham" (ex.: exercícios gerados dos seus erros). */
+  note?: string;
 };

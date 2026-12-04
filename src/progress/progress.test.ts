@@ -1,5 +1,5 @@
 import {
-  addDays, completeLesson, currentStreak, dueCount, emptyProgress, nextPuzzle, recordPuzzle, stats, touchStreak,
+  addDays, bumpDaily, completeLesson, dailyCounts, dailyGoalStatus, currentStreak, dueCount, emptyProgress, nextPuzzle, recordPuzzle, stats, touchStreak,
 } from './progress';
 import type { Puzzle } from '../puzzles/types';
 
@@ -60,4 +60,16 @@ test('filtro por tema e stats', () => {
   const p = recordPuzzle(recordPuzzle(emptyProgress(), 'a', true, '2026-12-01'), 'b', false, '2026-12-01');
   expect(stats(p)).toEqual({ attempts: 2, solved: 1, unique: 2, accuracy: 0.5 });
   expect(nextPuzzle(emptyProgress(), P, '2026-12-01', (x) => x.difficulty === 3)!.id).toBe('d');
+});
+
+test('meta diária: conta lição, puzzles certos e partida; zera no dia seguinte', () => {
+  let p = recordPuzzle(emptyProgress(), 'a', true, '2026-12-01');
+  p = recordPuzzle(p, 'b', false, '2026-12-01');
+  p = bumpDaily(p, 'games', '2026-12-01');
+  expect(dailyCounts(p, '2026-12-01')).toEqual({ day: '2026-12-01', lessons: 0, puzzles: 1, games: 1 });
+  const s = dailyGoalStatus(p, '2026-12-01');
+  expect(s.doneCount).toBe(1);
+  expect(s.items.find((i) => i.key === 'puzzles')).toMatchObject({ have: 1, need: 5, done: false });
+  expect(dailyCounts(p, '2026-12-02')).toEqual({ day: '2026-12-02', lessons: 0, puzzles: 0, games: 0 });
+  expect(dailyGoalStatus(p, '2026-12-02').doneCount).toBe(0);
 });

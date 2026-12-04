@@ -11,13 +11,21 @@ export type Progress = {
   streak: { count: number; lastDay: string | null };
   /** Menor sequência de dias; guardamos a melhor também. */
   bestStreak: number;
+  /** Atividade do dia (zera sozinha quando o dia muda). */
+  daily: DailyCounts;
 };
+
+export type DailyCounts = { day: string | null; lessons: number; puzzles: number; games: number };
+
+/** Meta diária: o suficiente para evoluir sem virar obrigação. */
+export const DAILY_GOAL = { lessons: 1, puzzles: 5, games: 1 };
 
 export const emptyProgress = (): Progress => ({
   lessonsDone: [],
   puzzles: {},
   streak: { count: 0, lastDay: null },
   bestStreak: 0,
+  daily: { day: null, lessons: 0, puzzles: 0, games: 0 },
 });
 
 /** Dia local no formato YYYY-MM-DD. */
@@ -37,6 +45,29 @@ export function daysBetween(a: string, b: string): number {
   return Math.round((Date.UTC(y2, m2 - 1, d2) - Date.UTC(y1, m1 - 1, d1)) / 86400000);
 }
 
+/** Contagem de hoje (zero se o último registro é de outro dia). */
+export function dailyCounts(p: Progress, today: string): DailyCounts {
+  const d = p.daily;
+  return d && d.day === today ? d : { day: today, lessons: 0, puzzles: 0, games: 0 };
+}
+
+export function bumpDaily(p: Progress, kind: 'lessons' | 'puzzles' | 'games', today: string): Progress {
+  const d = dailyCounts(p, today);
+  return { ...p, daily: { ...d, [kind]: d[kind] + 1 } };
+}
+
+/** Cada item da meta vale 1 ponto; devolve itens cumpridos e total. */
+export function dailyGoalStatus(p: Progress, today: string) {
+  const d = dailyCounts(p, today);
+  const items = [
+    { key: 'lessons' as const, label: 'lição', have: d.lessons, need: DAILY_GOAL.lessons },
+    { key: 'puzzles' as const, label: 'puzzles', have: d.puzzles, need: DAILY_GOAL.puzzles },
+    { key: 'games' as const, label: 'partida', have: d.games, need: DAILY_GOAL.games },
+  ].map((i) => ({ ...i, done: i.have >= i.need }));
+  return { items, doneCount: items.filter((i) => i.done).length, total: items.length };
+}
+
+/** Marca a lição como concluída (só registra uma vez por lição). */
 export function completeLesson(p: Progress, id: string): Progress {
   return p.lessonsDone.includes(id) ? p : { ...p, lessonsDone: [...p.lessonsDone, id] };
 }
@@ -64,7 +95,8 @@ export function recordPuzzle(p: Progress, id: string, success: boolean, today: s
     attempts: prev.attempts + 1,
     solved: prev.solved + (success ? 1 : 0),
   };
-  return touchStreak({ ...p, puzzles: { ...p.puzzles, [id]: rec } }, today);
+  const next = touchStreak({ ...p, puzzles: { ...p.puzzles, [id]: rec } }, today);
+  return success ? bumpDaily(next, 'puzzles', today) : next;
 }
 
 export type PuzzleFilter = (p: Puzzle) => boolean;

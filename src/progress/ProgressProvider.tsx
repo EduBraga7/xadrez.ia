@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { Progress, completeLesson, dayKey, emptyProgress, recordPuzzle, touchStreak } from './progress';
+import { Progress, bumpDaily, completeLesson, dayKey, emptyProgress, recordPuzzle, touchStreak } from './progress';
 
 const KEY = 'xadrez.progress.v1';
 
@@ -9,10 +9,12 @@ type Ctx = {
   loaded: boolean;
   finishLesson: (id: string) => void;
   savePuzzle: (id: string, success: boolean) => void;
+  /** Registra uma partida terminada (meta diária e sequência). */
+  finishGame: () => void;
 };
 
 const ProgressContext = createContext<Ctx>({
-  progress: emptyProgress(), loaded: false, finishLesson: () => {}, savePuzzle: () => {},
+  progress: emptyProgress(), loaded: false, finishLesson: () => {}, savePuzzle: () => {}, finishGame: () => {},
 });
 
 export const useProgress = () => useContext(ProgressContext);
@@ -42,8 +44,9 @@ export function ProgressProvider({ children }: { children: React.ReactNode }) {
     AsyncStorage.setItem(KEY, JSON.stringify(next)).catch(() => {});
   }, []);
 
-  const finishLesson = useCallback((id: string) => update((p) => touchStreak(completeLesson(p, id), dayKey())), [update]);
+  const finishLesson = useCallback((id: string) => update((p) => bumpDaily(touchStreak(completeLesson(p, id), dayKey()), 'lessons', dayKey())), [update]);
+  const finishGame = useCallback(() => update((p) => bumpDaily(touchStreak(p, dayKey()), 'games', dayKey())), [update]);
   const savePuzzle = useCallback((id: string, success: boolean) => update((p) => recordPuzzle(p, id, success, dayKey())), [update]);
 
-  return <ProgressContext.Provider value={{ progress, loaded, finishLesson, savePuzzle }}>{children}</ProgressContext.Provider>;
+  return <ProgressContext.Provider value={{ progress, loaded, finishLesson, savePuzzle, finishGame }}>{children}</ProgressContext.Provider>;
 }

@@ -17,6 +17,9 @@ export default function Index() {
         if (r === 'lessons') router.push('/lessons');
         else if (r === 'analysis') router.push('/analysis');
         else if (r === 'settings') router.push('/settings');
+        else if (r === 'mistakes') router.push('/mistakes');
+        else if (r === 'endgames') router.push('/endgames');
+        else if (r === 'openings') router.push('/openings');
         else router.push({ pathname: '/puzzles/[group]', params: { group: r.puzzles } });
       }}
     />

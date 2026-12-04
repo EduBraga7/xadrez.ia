@@ -13,6 +13,7 @@ import { nullMoveFen, positionFacts } from '../coach/facts';
 import { useCoach } from '../coach/useCoach';
 import { newGameId, playedGameInfo } from '../analysis/saved';
 import { removeGame, saveGame } from '../analysis/storage';
+import { useProgress } from '../progress/ProgressProvider';
 import { Btn, IconBtn } from '../ui';
 import { C, R } from '../theme';
 import type { GameConfig } from './MenuScreen';
@@ -85,7 +86,9 @@ export function GameScreen({ config, onExit }: { config: GameConfig; onExit: () 
   const playerColor = config.mode === 'computer' ? config.playerColor : null;
   const level = config.mode === 'computer' ? LEVELS.find((l) => l.id === config.levelId)! : null;
 
-  const game = useMemo(() => new Game(), []);
+  const game = useMemo(() => new Game(config.mode === 'computer' ? config.startFen : undefined), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const { finishGame } = useProgress();
+  const counted = useRef(false);
   const [, rerender] = useReducer((n: number) => n + 1, 0);
   const [selected, setSelected] = useState<Square | null>(null);
   const [pending, setPending] = useState<{ from: Square; to: Square } | null>(null);
@@ -126,6 +129,11 @@ export function GameScreen({ config, onExit }: { config: GameConfig; onExit: () 
   const opponentMoved = !!last && vsComputer && last.color !== playerColor;
   const shownOpponentMoved = !!shownLast && vsComputer && shownLast.color !== playerColor;
   const caps = capturedUpTo(hist, shownPly);
+
+  // Conta a partida terminada contra o computador na meta do dia (uma vez por partida).
+  useEffect(() => {
+    if (over && vsComputer && !counted.current) { counted.current = true; finishGame(); }
+  }, [over]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Salva a partida no celular a cada lance (e remove se voltou ao início).
   useEffect(() => {
@@ -217,6 +225,7 @@ export function GameScreen({ config, onExit }: { config: GameConfig; onExit: () 
     // A partida anterior continua salva; a nova ganha outro id.
     gameId.current = newGameId();
     saved.current = false;
+    counted.current = false;
     while (game.undo()) { /* limpa */ }
     setScore(null);
     rerender();
@@ -276,7 +285,7 @@ export function GameScreen({ config, onExit }: { config: GameConfig; onExit: () 
     <View style={[styles.container, { paddingTop: insets.top + 8 }]}>
       <View style={styles.header}>
         <Pressable onPress={onExit} style={styles.back} hitSlop={8}><Text style={styles.backText}>‹</Text></Pressable>
-        <Text style={styles.title}>{vsComputer ? 'Contra o computador' : 'Dois jogadores'}</Text>
+        <Text style={styles.title}>{config.mode === 'computer' && config.title ? config.title : vsComputer ? 'Contra o computador' : 'Dois jogadores'}</Text>
         <View style={styles.back} />
       </View>
 

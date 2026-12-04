@@ -8,14 +8,15 @@ import { useEngine } from '../engine/EngineProvider';
 import type { Color } from '../chess/game';
 import { PUZZLES, PUZZLE_GROUPS } from '../puzzles';
 import { useProgress } from '../progress/ProgressProvider';
-import { currentStreak, dayKey, dueCount, stats } from '../progress/progress';
+import { currentStreak, dailyGoalStatus, dayKey, dueCount, stats } from '../progress/progress';
 import { LESSONS } from '../lessons/lessons';
 
 export type GameConfig =
   | { mode: 'local' }
-  | { mode: 'computer'; levelId: number; playerColor: Color };
+  /** `startFen`/`title`: partida de treino (ex.: finais) a partir de uma posição. */
+  | { mode: 'computer'; levelId: number; playerColor: Color; startFen?: string; title?: string };
 
-export type Route = 'lessons' | 'analysis' | 'settings' | { puzzles: string };
+export type Route = 'lessons' | 'analysis' | 'settings' | 'mistakes' | 'endgames' | 'openings' | { puzzles: string };
 
 function Stat({ icon, value, label }: { icon: string; value: string | number; label: string }) {
   return (
@@ -41,6 +42,7 @@ export function MenuScreen({ onStart, onOpen }: { onStart: (c: GameConfig) => vo
   const { progress } = useProgress();
   const today = dayKey();
   const st = stats(progress);
+  const goal = dailyGoalStatus(progress, today);
   const [levelId, setLevelId] = useState(2);
   const [color, setColor] = useState<Color>('w');
   const engine = useEngine();
@@ -54,6 +56,23 @@ export function MenuScreen({ onStart, onOpen }: { onStart: (c: GameConfig) => vo
         <Stat icon="📘" value={`${progress.lessonsDone.length}/${LESSONS.length}`} label="lições" />
         <Stat icon="🧩" value={st.solved} label="puzzles" />
       </View>
+
+      <Card>
+        <View style={styles.row}>
+          <Text style={styles.cardTitle}>Meta de hoje</Text>
+          <Text style={styles.goalCount}>{goal.doneCount}/{goal.total}</Text>
+        </View>
+        {goal.items.map((i) => (
+          <View key={i.key} style={styles.goalRow}>
+            <Text style={styles.goalIcon}>{i.done ? '✅' : '⬜'}</Text>
+            <Text style={[styles.goalText, i.done && { color: C.green }]}>
+              {i.key === 'lessons' ? 'Fazer 1 lição' : i.key === 'puzzles' ? `Resolver ${i.need} puzzles` : 'Jogar 1 partida'}
+            </Text>
+            <Text style={styles.goalNum}>{Math.min(i.have, i.need)}/{i.need}</Text>
+          </View>
+        ))}
+        {goal.doneCount === goal.total && <Text style={styles.goalDone}>Meta cumprida! Volte amanhã para manter a sequência 🔥</Text>}
+      </Card>
 
       <Card>
         <Text style={styles.cardTitle}>Jogar contra o computador</Text>
@@ -81,8 +100,10 @@ export function MenuScreen({ onStart, onOpen }: { onStart: (c: GameConfig) => vo
       </Card>
 
       <View style={styles.grid}>
-        <Tile icon="📘" title="Lições" sub="Do zero ao básico" onPress={() => onOpen('lessons')} />
-        <Tile icon="📂" title="Minhas partidas" sub="Salvas e análise" onPress={() => onOpen('analysis')} />
+        <Tile icon="📘" title="Curso" sub="Do zero ao jogo consciente" onPress={() => onOpen('lessons')} />
+        <Tile icon="🚪" title="Aberturas" sub="Treine seu repertório" onPress={() => onOpen('openings')} />
+        <Tile icon="🏁" title="Finais" sub="Converta posições ganhas" onPress={() => onOpen('endgames')} />
+        <Tile icon="🎯" title="Meus erros" sub="Padrões e treino" onPress={() => onOpen('mistakes')} />
       </View>
 
       <Card>
@@ -96,6 +117,7 @@ export function MenuScreen({ onStart, onOpen }: { onStart: (c: GameConfig) => vo
       </Card>
 
       <View style={styles.grid}>
+        <Tile icon="📂" title="Minhas partidas" sub="Salvas e análise" onPress={() => onOpen('analysis')} />
         <Tile icon="⚙️" title="Coach de IA" sub="Configurar" onPress={() => onOpen('settings')} />
         <Tile icon="👥" title="Dois jogadores" sub="Mesmo aparelho" onPress={() => onStart({ mode: 'local' })} />
       </View>
@@ -121,11 +143,17 @@ const styles = StyleSheet.create({
   segItem: { flex: 1, paddingVertical: 9, alignItems: 'center', borderRadius: R.sm },
   segOn: { backgroundColor: C.bg },
   segText: { color: C.muted, fontWeight: '700' },
-  grid: { flexDirection: 'row', gap: 12 },
-  tile: { flex: 1, backgroundColor: C.card, borderRadius: R.lg, padding: 14, gap: 2 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  tile: { flexBasis: '47%', flexGrow: 1, backgroundColor: C.card, borderRadius: R.lg, padding: 14, gap: 2 },
   tileIcon: { fontSize: 24, marginBottom: 4 },
   tileTitle: { color: C.text, fontWeight: '700', fontSize: 15 },
   tileSub: { color: C.muted, fontSize: 12 },
-  row: { flexDirection: 'row', gap: 8 },
+  row: { flexDirection: 'row', gap: 8, justifyContent: 'space-between', alignItems: 'center' },
+  goalCount: { color: C.green, fontWeight: '800', fontSize: 16 },
+  goalRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  goalIcon: { fontSize: 16 },
+  goalText: { color: C.text, flex: 1, fontSize: 15 },
+  goalNum: { color: C.muted, fontWeight: '700' },
+  goalDone: { color: C.green, fontWeight: '700' },
   error: { color: '#ff8080' },
 });
