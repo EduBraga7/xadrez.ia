@@ -8,6 +8,7 @@ import { PromotionModal } from '../components/PromotionModal';
 import { Game, Square } from '../chess/game';
 import { OPENINGS, Opening } from '../openings/repertoire';
 import { OpeningStats, isMastered, lineToUci, nextMoves, pickReply, recordRun } from '../openings/trainer';
+import { useSettings } from '../settings/SettingsProvider';
 import { useBoardInput } from '../useBoardInput';
 import { Btn, Card } from '../ui';
 import { C, R } from '../theme';
@@ -82,6 +83,7 @@ function Session({ opening, onFinish, onRestart, onExit }: { opening: Opening; o
   const [busy, setBusy] = useState(opening.side === 'b'); // pretas: o computador abre
   const [clean, setClean] = useState(false);
   const [, bump] = useReducer((n: number) => n + 1, 0);
+  const { feedback } = useSettings();
   const errors = useRef(0);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const finished = useRef(false);
@@ -94,6 +96,7 @@ function Session({ opening, onFinish, onRestart, onExit }: { opening: Opening; o
     finished.current = true;
     setDone(true);
     setBusy(false);
+    feedback(errors.current === 0 ? 'right' : 'end');
     setClean(errors.current === 0);
     onFinish(errors.current === 0);
     setMsg(errors.current === 0 ? 'Linha completa sem erros! 🎉' : `Linha completa, com ${errors.current} erro(s). Repita para fixar.`);
@@ -123,6 +126,7 @@ function Session({ opening, onFinish, onRestart, onExit }: { opening: Opening; o
     setHint(null);
     if (!expected.includes(uci)) {
       errors.current++;
+      feedback('wrong');
       const fen = game.history[game.history.length - 1].before;
       const ex = expected.map((u) => sanOf(fen, u));
       setWrongFrom(uci);

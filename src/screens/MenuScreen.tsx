@@ -10,13 +10,14 @@ import { PUZZLES, PUZZLE_GROUPS } from '../puzzles';
 import { useProgress } from '../progress/ProgressProvider';
 import { currentStreak, dailyGoalStatus, dayKey, dueCount, stats } from '../progress/progress';
 import { LESSONS } from '../lessons/lessons';
+import { TIME_CONTROLS } from '../chess/clock';
 
 export type GameConfig =
   | { mode: 'local' }
   /** `startFen`/`title`: partida de treino (ex.: finais) a partir de uma posição. */
-  | { mode: 'computer'; levelId: number; playerColor: Color; startFen?: string; title?: string };
+  | { mode: 'computer'; levelId: number; playerColor: Color; startFen?: string; title?: string; /** Controle de tempo (ids em chess/clock.ts). */ timeId?: string };
 
-export type Route = 'lessons' | 'analysis' | 'settings' | 'mistakes' | 'endgames' | 'openings' | { puzzles: string };
+export type Route = 'lessons' | 'analysis' | 'settings' | 'mistakes' | 'prefs' | 'endgames' | 'openings' | { puzzles: string };
 
 function Stat({ icon, value, label }: { icon: string; value: string | number; label: string }) {
   return (
@@ -45,6 +46,7 @@ export function MenuScreen({ onStart, onOpen }: { onStart: (c: GameConfig) => vo
   const goal = dailyGoalStatus(progress, today);
   const [levelId, setLevelId] = useState(2);
   const [color, setColor] = useState<Color>('w');
+  const [timeId, setTimeId] = useState('none');
   const engine = useEngine();
 
   return (
@@ -91,10 +93,18 @@ export function MenuScreen({ onStart, onOpen }: { onStart: (c: GameConfig) => vo
             </Pressable>
           ))}
         </View>
+        <Text style={styles.cardSub}>Relógio</Text>
+        <View style={styles.times}>
+          {TIME_CONTROLS.map((t) => (
+            <Pressable key={t.id} onPress={() => setTimeId(t.id)} style={[styles.time, t.id === timeId && styles.levelOn]}>
+              <Text style={[styles.levelName, t.id !== timeId && { color: C.muted }]}>{t.label}</Text>
+            </Pressable>
+          ))}
+        </View>
         <Btn
           label={engine.status === 'ready' ? 'Jogar' : engine.status === 'loading' ? 'Carregando motor…' : 'Motor indisponível'}
           disabled={engine.status !== 'ready'}
-          onPress={() => onStart({ mode: 'computer', levelId, playerColor: color })}
+          onPress={() => onStart({ mode: 'computer', levelId, playerColor: color, timeId })}
         />
         {engine.status === 'error' && <Text style={styles.error}>{engine.message}</Text>}
       </Card>
@@ -118,7 +128,7 @@ export function MenuScreen({ onStart, onOpen }: { onStart: (c: GameConfig) => vo
 
       <View style={styles.grid}>
         <Tile icon="📂" title="Minhas partidas" sub="Salvas e análise" onPress={() => onOpen('analysis')} />
-        <Tile icon="⚙️" title="Coach de IA" sub="Configurar" onPress={() => onOpen('settings')} />
+        <Tile icon="⚙️" title="Ajustes" sub="Tabuleiro, backup, coach" onPress={() => onOpen('prefs')} />
         <Tile icon="👥" title="Dois jogadores" sub="Mesmo aparelho" onPress={() => onStart({ mode: 'local' })} />
       </View>
     </ScrollView>
@@ -139,6 +149,8 @@ const styles = StyleSheet.create({
   levelOn: { backgroundColor: C.greenDark },
   levelName: { color: C.text, fontWeight: '700', fontSize: 12 },
   levelElo: { color: C.muted, fontSize: 11, marginTop: 1 },
+  times: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  time: { backgroundColor: C.card2, paddingVertical: 7, paddingHorizontal: 12, borderRadius: R.sm },
   seg: { flexDirection: 'row', backgroundColor: C.card2, borderRadius: R.md, padding: 3 },
   segItem: { flex: 1, paddingVertical: 9, alignItems: 'center', borderRadius: R.sm },
   segOn: { backgroundColor: C.bg },

@@ -11,9 +11,11 @@ import { Score, parseUciMove } from '../engine/uci';
 import { CoachCard } from '../components/CoachCard';
 import { nullMoveFen, positionFacts } from '../coach/facts';
 import { useCoach } from '../coach/useCoach';
+import { Clocks, addIncrement, findTimeControl, formatClock, initialClocks, tick, timeoutResult } from '../chess/clock';
 import { newGameId, playedGameInfo } from '../analysis/saved';
 import { removeGame, saveGame } from '../analysis/storage';
 import { useProgress } from '../progress/ProgressProvider';
+import { useSettings } from '../settings/SettingsProvider';
 import { Btn, IconBtn } from '../ui';
 import { C, R } from '../theme';
 import type { GameConfig } from './MenuScreen';
@@ -47,8 +49,8 @@ function capturedUpTo(history: Move[], upTo: number): { w: PieceSymbol[]; b: Pie
 
 const today = () => new Date().toISOString().slice(0, 10).replace(/-/g, '.');
 
-function PlayerBar({ name, sub, color, active, captured, lead }: {
-  name: string; sub?: string; color: 'w' | 'b'; active: boolean; captured: PieceSymbol[]; lead: number;
+function PlayerBar({ name, sub, color, active, captured, lead, clock }: {
+  name: string; sub?: string; color: 'w' | 'b'; active: boolean; captured: PieceSymbol[]; lead: number; clock?: number;
 }) {
   // `captured` são peças do adversário (cor oposta) que este jogador já levou.
   const capColor = color === 'w' ? 'b' : 'w';
@@ -66,7 +68,12 @@ function PlayerBar({ name, sub, color, active, captured, lead }: {
           </View>
         ) : !!sub && <Text style={styles.playerSub}>{sub}</Text>}
       </View>
-      {active && <View style={styles.turnDot} />}
+      {clock !== undefined && (
+        <View style={[styles.clock, active && styles.clockOn, clock < 10000 && styles.clockLow]}>
+          <Text style={styles.clockText}>{formatClock(clock)}</Text>
+        </View>
+      )}
+      {active && clock === undefined && <View style={styles.turnDot} />}
     </View>
   );
 }
@@ -88,6 +95,14 @@ export function GameScreen({ config, onExit }: { config: GameConfig; onExit: () 
 
   const game = useMemo(() => new Game(config.mode === 'computer' ? config.startFen : undefined), []); // eslint-disable-line react-hooks/exhaustive-deps
   const { finishGame } = useProgress();
+  const { feedback } = useSettings();
+  const prevPlies = useRef(0);
+  const tc = config.mode === 'computer' ? findTimeControl(config.timeId) : null;
+  const [clocks, setClocks] = useState<Clocks>(() => (tc ? initialClocks(tc) : { w: 0, b: 0 }));
+  const [timeout, setTimeoutLoser] = useState<'w' | 'b' | null>(null);
+  const lastTick = useRef(0);
+  const clocksRef = useRef(clocks);
+  const setClocksBoth = (c: Clocks) => { clocksRef.current = c; setClocks(c); };
   const counted = useRef(false);
   const [, rerender] = useReducer((n: number) => n + 1, 0);
   const [selected, setSelected] = useState<Square | null>(null);
@@ -112,7 +127,7 @@ export function GameScreen({ config, onExit }: { config: GameConfig; onExit: () 
   const gameId = useRef(newGameId());
   const saved = useRef(false);
 
-  const over = game.status.kind !== 'playing';
+  const over = game.status.kind !== 'playing' || !!timeout;
   const humanTurn = !vsComputer || game.turn === playerColor;
   const thinking = vsComputer && !over && !humanTurn;
   const targets = selected && humanTurn ? game.legalTargets(selected) : [];
@@ -130,6 +145,44 @@ export function GameScreen({ config, onExit }: { config: GameConfig; onExit: () 
   const shownOpponentMoved = !!shownLast && vsComputer && shownLast.color !== playerColor;
   const caps = capturedUpTo(hist, shownPly);
 
+  // Relógio: só corre depois do 1º lance e para quando a partida acaba. Quem fica sem tempo perde.
+  useEffect(() => {
+    if (!tc || over || game.history.length < 1) { lastTick.current = Date.now(); return; }
+    lastTick.current = Date.now();
+    const id = setInterval(() => {
+      const now = Date.now();
+      const dt = now - lastTick.current;
+      lastTick.current = now;
+      const turn = game.turn;
+      const next = tick(clocksRef.current, turn, dt);
+      setClocksBoth(next);
+      if (next[turn] === 0) setTimeoutLoser(turn);
+    }, 200);
+    return () => clearInterval(id);
+  }, [fen, over]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Acréscimo por lance para quem acabou de jogar.
+  const incPlies = useRef(0);
+  useEffect(() => {
+    const n = game.history.length;
+    const m = game.lastMove;
+    if (tc && tc.inc > 0 && n > incPlies.current && m) setClocksBoth(addIncrement(clocksRef.current, m.color, tc));
+    incPlies.current = n;
+  }, [fen]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Vibração a cada lance novo (não ao desfazer ou recomeçar).
+  useEffect(() => {
+    const n = game.history.length;
+    const m = game.lastMove;
+    if (n > prevPlies.current && m) {
+      const st = game.status;
+      feedback(st.kind !== 'playing' ? 'end' : st.check ? 'check' : m.captured ? 'capture' : 'move');
+    }
+    prevPlies.current = n;
+  }, [fen]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => { if (timeout) feedback('end'); }, [timeout]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Conta a partida terminada contra o computador na meta do dia (uma vez por partida).
   useEffect(() => {
     if (over && vsComputer && !counted.current) { counted.current = true; finishGame(); }
@@ -145,11 +198,12 @@ export function GameScreen({ config, onExit }: { config: GameConfig; onExit: () 
       Event: 'Partida no Xadrez IA', Site: 'Xadrez IA', Date: today(),
       White: playerColor === 'b' ? level!.name : playerColor === 'w' ? 'Você' : 'Brancas',
       Black: playerColor === 'w' ? level!.name : playerColor === 'b' ? 'Você' : 'Pretas',
-      Result: game.result,
+      Result: timeout ? timeoutResult(timeout) : game.result,
+      ...(tc ? { TimeControl: `${tc.base}+${tc.inc}` } : {}),
     });
     const info = playedGameInfo(pgn, gameId.current, playerColor);
     if (info) { saved.current = true; saveGame(info); }
-  }, [fen]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [fen, timeout]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Lance do computador.
   useEffect(() => {
@@ -226,6 +280,8 @@ export function GameScreen({ config, onExit }: { config: GameConfig; onExit: () 
     gameId.current = newGameId();
     saved.current = false;
     counted.current = false;
+    setTimeoutLoser(null);
+    if (tc) setClocksBoth(initialClocks(tc));
     while (game.undo()) { /* limpa */ }
     setScore(null);
     rerender();
@@ -276,7 +332,7 @@ export function GameScreen({ config, onExit }: { config: GameConfig; onExit: () 
   const statusMsg = thinking
     ? `${level!.name} está pensando…`
     : over
-      ? statusText(game)
+      ? timeout ? `Tempo esgotado! ${timeout === 'w' ? 'Pretas' : 'Brancas'} vencem.` : statusText(game)
       : opponentMoved
         ? `${level!.name} jogou ${last!.san}${last!.captured ? ` e capturou ${PIECE_LOST[last!.captured]}` : ''}${game.status.kind === 'playing' && game.status.check ? ' — xeque!' : ''}`
         : statusText(game);
@@ -291,7 +347,7 @@ export function GameScreen({ config, onExit }: { config: GameConfig; onExit: () 
 
       <ScrollView contentContainerStyle={{ alignItems: 'center', paddingBottom: insets.bottom + 24 }} showsVerticalScrollIndicator={false}>
         <View style={{ width: boardSize, paddingHorizontal: 12 }}>
-          <PlayerBar name={sideName(topColor)} sub={sideSub(topColor)} color={topColor} active={!over && !viewing && game.turn === topColor} captured={caps[topColor]} lead={topColor === 'w' ? caps.lead : -caps.lead} />
+          <PlayerBar name={sideName(topColor)} sub={sideSub(topColor)} color={topColor} active={!over && !viewing && game.turn === topColor} captured={caps[topColor]} lead={topColor === 'w' ? caps.lead : -caps.lead} clock={tc ? clocks[topColor] : undefined} />
         </View>
         {vsComputer && showEval && <EvalBar score={score} width={boardSize} />}
         <Board
@@ -307,7 +363,7 @@ export function GameScreen({ config, onExit }: { config: GameConfig; onExit: () 
           onPressSquare={onPressSquare}
         />
         <View style={{ width: boardSize, paddingHorizontal: 12 }}>
-          <PlayerBar name={sideName(bottomColor)} sub={sideSub(bottomColor)} color={bottomColor} active={!over && !viewing && game.turn === bottomColor} captured={caps[bottomColor]} lead={bottomColor === 'w' ? caps.lead : -caps.lead} />
+          <PlayerBar name={sideName(bottomColor)} sub={sideSub(bottomColor)} color={bottomColor} active={!over && !viewing && game.turn === bottomColor} captured={caps[bottomColor]} lead={bottomColor === 'w' ? caps.lead : -caps.lead} clock={tc ? clocks[bottomColor] : undefined} />
         </View>
 
         <View style={[styles.nav, { width: boardSize }]}>
@@ -332,7 +388,7 @@ export function GameScreen({ config, onExit }: { config: GameConfig; onExit: () 
           {vsComputer && <IconBtn icon="💡" label={hintBusy ? '…' : 'Dica'} tone="blue" disabled={!humanTurn || over || hintBusy} onPress={askHint} />}
           {vsComputer && <IconBtn icon="🎓" label={coachBusy ? '…' : 'Por quê?'} tone="green" disabled={!humanTurn || over || coachBusy} onPress={() => askCoachAbout('best')} />}
           {vsComputer && <IconBtn icon="⚠️" label="Ameaças?" disabled={!humanTurn || over || coachBusy} onPress={() => askCoachAbout('threat')} />}
-          <IconBtn icon="↩️" label="Desfazer" onPress={undo} />
+          <IconBtn icon="↩️" label="Desfazer" disabled={!!tc} onPress={undo} />
           <IconBtn icon="🔄" label="Girar" onPress={() => setFlipped((f) => !f)} />
           <IconBtn icon="➕" label="Novo" onPress={newGame} />
         </View>
@@ -386,6 +442,10 @@ const styles = StyleSheet.create({
   pieceB: { backgroundColor: '#2b2b2b', borderColor: '#777' },
   playerName: { color: C.text, fontWeight: '700', fontSize: 15 },
   playerSub: { color: C.muted, fontSize: 12 },
+  clock: { backgroundColor: C.card2, paddingVertical: 6, paddingHorizontal: 12, borderRadius: R.sm },
+  clockOn: { backgroundColor: C.greenDark },
+  clockLow: { backgroundColor: C.red },
+  clockText: { color: C.text, fontWeight: '800', fontSize: 18, fontVariant: ['tabular-nums'] },
   turnDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: C.green },
   status: { marginTop: 8, backgroundColor: C.card, paddingVertical: 8, paddingHorizontal: 16, borderRadius: 999 },
   statusOpp: { backgroundColor: '#4a3a1c' },

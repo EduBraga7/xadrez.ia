@@ -8,6 +8,7 @@ import { PUZZLES, PUZZLE_GROUPS } from '../puzzles';
 import type { Puzzle } from '../puzzles/types';
 import { currentStreak, dayKey, dueCount, nextPuzzle } from '../progress/progress';
 import { useProgress } from '../progress/ProgressProvider';
+import { useSettings } from '../settings/SettingsProvider';
 import { useBoardInput } from '../useBoardInput';
 import { Btn } from '../ui';
 
@@ -47,6 +48,7 @@ function PuzzleSession({ groupId, onExit, pool }: { groupId: string; onExit: () 
 /** Uma tentativa de puzzle. Trocar de puzzle remonta o componente (key), zerando todo o estado. */
 function PuzzleBoard({ puzzle, pool, onExit, onNext }: { puzzle: Puzzle; pool: Puzzle[]; onExit: () => void; onNext: () => void }) {
   const { progress, savePuzzle } = useProgress();
+  const { feedback } = useSettings();
   const game = useMemo(() => new Game(puzzle.fen), [puzzle.fen]);
   const [, rerender] = useReducer((n: number) => n + 1, 0);
   const [solIdx, setSolIdx] = useState(0); // posição na linha de solução
@@ -77,6 +79,7 @@ function PuzzleBoard({ puzzle, pool, onExit, onNext }: { puzzle: Puzzle; pool: P
   const input = useBoardInput(game, status === 'playing' && game.turn === puzzle.turn, (uci) => {
     const correct = uci === puzzle.solution[solIdx] || game.status.kind === 'checkmate' || !!puzzle.accept?.includes(uci);
     if (!correct) {
+      feedback('wrong');
       markMistake();
       setMsg('Não é esse. Tente de novo!');
       return false;
@@ -84,6 +87,7 @@ function PuzzleBoard({ puzzle, pool, onExit, onNext }: { puzzle: Puzzle; pool: P
     setHintLevel(0);
     if (solIdx >= puzzle.solution.length - 1 || game.status.kind === 'checkmate') {
       setStatus('solved');
+      feedback('right');
       if (!mistake.current) savePuzzle(puzzle.id, true);
       setMsg(mistake.current ? 'Resolvido — mas teve erro no caminho. Vai voltar para revisão.' : 'Correto! 🎉');
     } else {

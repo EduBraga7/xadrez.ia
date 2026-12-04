@@ -8,6 +8,7 @@ import { shuffleQuiz } from '../lessons/quiz';
 import { stepFen } from '../lessons/stepFen';
 import type { LessonStep } from '../lessons/types';
 import { useProgress } from '../progress/ProgressProvider';
+import { useSettings } from '../settings/SettingsProvider';
 import { useBoardInput } from '../useBoardInput';
 import { Btn } from '../ui';
 import { C, R } from '../theme';
@@ -27,6 +28,7 @@ export function LessonScreen({ lessonId, onExit, onNext }: { lessonId: string; o
   const mod = MODULES.find((m) => m.lessons.some((l) => l.id === lessonId))!;
   const nextLesson = LESSONS[LESSONS.findIndex((l) => l.id === lessonId) + 1];
   const { finishLesson } = useProgress();
+  const { feedback: buzz } = useSettings();
   const [index, setIndex] = useState(0);
   const step = lesson.steps[index];
   const isLast = index === lesson.steps.length - 1;
@@ -55,9 +57,11 @@ export function LessonScreen({ lessonId, onExit, onNext }: { lessonId: string; o
   const input = useBoardInput(taskGame, !!step.task && !solved && !demo, (uci) => {
     if (step.task!.accept.includes(uci)) {
       setSolved(true);
+      buzz('right');
       setFeedback({ ok: true, text: step.task!.success });
       return true;
     }
+    buzz('wrong');
     setFeedback({ ok: false, text: `Não foi esse. ${step.task!.hint}` });
     return false; // desfaz o lance errado
   });
@@ -76,7 +80,7 @@ export function LessonScreen({ lessonId, onExit, onNext }: { lessonId: string; o
   function answer(i: number) {
     if (quizDone) return;
     setPicked(i);
-    if (i === quiz!.answer) setQuizDone(true);
+    if (i === quiz!.answer) { setQuizDone(true); buzz('right'); } else buzz('wrong');
   }
 
   const canAdvance = (!step.task || solved) && (!step.quiz || quizDone);

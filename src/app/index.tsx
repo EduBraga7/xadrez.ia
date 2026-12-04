@@ -10,13 +10,14 @@ export default function Index() {
         router.push(
           c.mode === 'local'
             ? { pathname: '/game', params: { mode: 'local' } }
-            : { pathname: '/game', params: { mode: 'computer', level: String(c.levelId), color: c.playerColor } },
+            : { pathname: '/game', params: { mode: 'computer', level: String(c.levelId), color: c.playerColor, time: c.timeId ?? 'none' } },
         )
       }
       onOpen={(r) => {
         if (r === 'lessons') router.push('/lessons');
         else if (r === 'analysis') router.push('/analysis');
         else if (r === 'settings') router.push('/settings');
+        else if (r === 'prefs') router.push('/prefs');
         else if (r === 'mistakes') router.push('/mistakes');
         else if (r === 'endgames') router.push('/endgames');
         else if (r === 'openings') router.push('/openings');

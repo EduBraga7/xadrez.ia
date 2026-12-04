@@ -1,6 +1,8 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import type { Color, PieceSymbol, Square } from '../chess/game';
+import { BOARD_THEMES } from '../settings/settings';
+import { useSettings } from '../settings/SettingsProvider';
 
 type Cell = { square: Square; type: PieceSymbol; color: Color } | null;
 
@@ -9,8 +11,6 @@ export const PIECE_GLYPH: Record<PieceSymbol, string> = {
   b: '♝︎', n: '♞︎', p: '♟︎',
 };
 
-const LIGHT = '#EBECD0';
-const DARK = '#739552';
 const ARROW = '#E8743B';
 
 type Props = {
@@ -33,6 +33,8 @@ type Props = {
 
 export function Board({ board, selected, targets, lastMove, lastMoveBy, checkSquare, arrows, hint, threats, flipped, onPressSquare }: Props) {
   const { width } = useWindowDimensions();
+  const { settings } = useSettings();
+  const { light: LIGHT, dark: DARK } = BOARD_THEMES[settings.theme];
   const size = Math.min(width, 520);
   const cell = size / 8;
   const center = (sq: Square) => {
@@ -83,8 +85,8 @@ export function Board({ board, selected, targets, lastMove, lastMoveBy, checkSqu
                     style={piece ? [styles.ring, { width: cell * 0.92, height: cell * 0.92, borderRadius: cell }] : [styles.dot, { width: cell * 0.3, height: cell * 0.3, borderRadius: cell }]}
                   />
                 )}
-                {c === 0 && <Text style={[styles.coord, { top: 1, left: 2, color: dark ? LIGHT : DARK }]}>{rank + 1}</Text>}
-                {r === 7 && <Text style={[styles.coord, { bottom: 1, right: 2, color: dark ? LIGHT : DARK }]}>{'abcdefgh'[file]}</Text>}
+                {settings.coordinates && c === 0 && <Text style={[styles.coord, { top: 1, left: 2, color: dark ? LIGHT : DARK }]}>{rank + 1}</Text>}
+                {settings.coordinates && r === 7 && <Text style={[styles.coord, { bottom: 1, right: 2, color: dark ? LIGHT : DARK }]}>{'abcdefgh'[file]}</Text>}
               </Pressable>
             );
           })}
